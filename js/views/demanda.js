@@ -84,6 +84,229 @@
     return ok;
   }
 
+
+  /* ---------- Links clicáveis ---------- */
+  P3.linkificar = function (txt) {
+    return esc(txt).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/gi, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+  };
+
+  /* ---------- Reuniões prévias (somente P/3) ---------- */
+  function reunioesDe(id) {
+    return (P3.state.reunioes || []).filter(r => r.idDemanda === id).sort((a, b) => a.dataHora.localeCompare(b.dataHora));
+  }
+
+  function desenharReunioes(raiz, d) {
+    const box = $('#det-reunioes .reunioes-lista', raiz);
+    if (!box) return;
+    const lista = reunioesDe(d.ID);
+    const agora = P3.hojeYmd() + 'T' + new Date().toTimeString().slice(0, 5);
+    $('#det-reunioes-n', raiz).textContent = lista.length || '';
+    box.innerHTML = lista.length ? lista.map(r => `
+      <div class="reuniao${r.dataHora < agora ? ' passada' : ''}" data-id="${esc(r.id)}">
+        <div class="reuniao-data"><b>${esc(P3.fmtDataCurta(r.dataHora))}</b><span>${esc(P3.fmtHora(r.dataHora))}</span></div>
+        <div class="reuniao-corpo">
+          <strong>${esc(r.titulo)}</strong>
+          <span class="reuniao-local">${ICON(r.formato === 'Online' ? 'link' : 'local', 13)}
+            ${r.local ? (r.formato === 'Online' ? P3.linkificar(r.local) : esc(r.local)) : `<em class="texto-3">${r.formato === 'Online' ? 'Link não informado' : 'Local não informado'}</em>`}</span>
+          ${r.descricao ? `<p class="reuniao-pauta">${P3.linkificar(r.descricao)}</p>` : ''}
+        </div>
+        <span class="selo ${r.formato === 'Online' ? 'selo-indigo' : ''}">${esc(r.formato)}</span>
+        <button class="btn-icone" data-editar-reu title="Editar">${ICON('lapis', 15)}</button>
+        <button class="btn-icone" data-excluir-reu title="Excluir">${ICON('lixo', 15)}</button>
+      </div>`).join('') : '<p class="texto-3 anexos-vazio">Nenhuma reunião prévia agendada.</p>';
+    $$('.reuniao', box).forEach(el => {
+      const r = lista.find(x => x.id === el.dataset.id);
+      $('[data-editar-reu]', el).onclick = () => P3.formReuniao(d, r, () => desenharReunioes(raiz, d));
+      $('[data-excluir-reu]', el).onclick = async () => {
+        if (!await P3.confirmar('Excluir reunião?', `"${r.titulo}" será removida da demanda e do Google Agenda.`, 'Excluir', true)) return;
+        try {
+          P3.state.reunioes = await P3_API.call('reuniao.excluir', { id: r.id });
+          P3.toast('Reunião excluída.');
+          desenharReunioes(raiz, d);
+        } catch (e) { P3.falha(e); }
+      };
+    });
+  }
+
+  function camposReuniao(r, prefixo) {
+    r = r || {};
+    const online = r.formato === 'Online';
+    return `<div class="grade-campos">
+        <label class="campo campo-largo"><span>Título da reunião *</span><input name="${prefixo}titulo" maxlength="200" value="${esc(r.titulo || '')}" placeholder="Ex.: Alinhamento com a organização do evento"></label>
+        <label class="campo"><span>Data e hora *</span><input type="datetime-local" name="${prefixo}dataHora" value="${esc(r.dataHora || '')}"></label>
+        <div class="campo"><span>Formato</span><div class="segmentado" data-formato>
+          <button type="button" data-f="Presencial" class="${online ? '' : 'ativo'}">${ICON('local', 14)} Presencial</button>
+          <button type="button" data-f="Online" class="${online ? 'ativo' : ''}">${ICON('link', 14)} Online</button></div></div>
+        <label class="campo campo-largo"><span data-rotulo-local>${online ? 'Link da reunião (Meet, Teams, Zoom…)' : 'Local'}</span><input name="${prefixo}local" maxlength="500" value="${esc(r.local || '')}" placeholder="${online ? 'https://meet.google.com/…' : 'Ex.: Sala de reuniões do BPM'}"></label>
+      </div>
+      <label class="campo"><span>Pauta / descrição</span><textarea name="${prefixo}descricao" rows="3" maxlength="3000">${esc(r.descricao || '')}</textarea></label>`;
+  }
+
+  function ligarFormato(raiz, prefixo) {
+    let formato = $('[data-formato] .ativo', raiz).dataset.f;
+    $$('[data-formato] [data-f]', raiz).forEach(b => b.onclick = () => {
+      formato = b.dataset.f;
+      $$('[data-formato] [data-f]', raiz).forEach(x => x.classList.toggle('ativo', x === b));
+      const on = formato === 'Online';
+      $('[data-rotulo-local]', raiz).textContent = on ? 'Link da reunião (Meet, Teams, Zoom…)' : 'Local';
+      raiz.querySelector(`[name="${prefixo}local"]`).placeholder = on ? 'https://meet.google.com/…' : 'Ex.: Sala de reuniões do BPM';
+    });
+    return () => formato;
+  }
+
+  function lerReuniao(raiz, prefixo, formato) {
+    const v = n => raiz.querySelector(`[name="${prefixo}${n}"]`).value.trim();
+    const r = { titulo: v('titulo'), dataHora: v('dataHora'), formato, local: v('local'), descricao: v('descricao') };
+    if (!r.titulo) return { erro: 'Informe o título da reunião.' };
+    if (!r.dataHora) return { erro: 'Informe a data e a hora da reunião.' };
+    if (r.formato === 'Online' && r.local && !/^https?:\/\//i.test(r.local)) return { erro: 'O link da reunião online deve começar com https://' };
+    return r;
+  }
+
+  /** Modal para agendar/editar reunião prévia. */
+  P3.formReuniao = function (d, r, depois) {
+    let salvando = false;
+    const c = P3.abrirCamada({
+      classe: 'modal-medio', titulo: r ? 'Editar reunião' : 'Agendar reunião prévia',
+      antesDeFechar: () => !salvando,
+      html: `<header class="modal-cab"><div><h2 class="modal-titulo">${r ? 'Editar reunião' : 'Agendar reunião prévia'}</h2>
+          <span class="num-previsto">${esc(d.Numero_Sequencial)} · ${esc(d.Assunto)}</span></div>
+          <button type="button" class="btn-icone" data-fechar title="Fechar">${ICON('x', 20)}</button></header>
+        <form class="modal-corpo form" id="reu-form" novalidate>
+          ${camposReuniao(r, 'r_')}
+          <p class="texto-3 nota-icone">${ICON('admin', 14)} Visível somente para a P/3 — Consultores não veem reuniões.</p>
+          <div id="reu-erro"></div>
+        </form>
+        <footer class="modal-rodape"><button type="button" class="btn" data-fechar>Cancelar</button>
+          <button type="submit" form="reu-form" class="btn btn-primario" id="reu-ok">${ICON('check', 16)} ${r ? 'Salvar' : 'Agendar'}</button></footer>`
+    });
+    const raiz = c.el, form = $('#reu-form', raiz);
+    const formato = ligarFormato(raiz, 'r_');
+    form.onsubmit = async ev => {
+      ev.preventDefault();
+      const dados = lerReuniao(raiz, 'r_', formato());
+      const erro = $('#reu-erro', raiz);
+      if (dados.erro) { erro.innerHTML = `<div class="aviso aviso-perigo">${ICON('alerta', 16)}<span>${esc(dados.erro)}</span></div>`; return; }
+      const btn = $('#reu-ok', raiz);
+      salvando = true; btn.disabled = true; btn.innerHTML = P3.spinner() + ' Salvando…';
+      try {
+        P3.state.reunioes = await P3_API.call('reuniao.salvar', Object.assign(dados, { id: r ? r.id : undefined, idDemanda: d.ID }));
+        salvando = false; c.fechar();
+        P3.toast(r ? 'Reunião atualizada.' : 'Reunião agendada.');
+        if (depois) depois();
+      } catch (e) {
+        salvando = false; btn.disabled = false; btn.innerHTML = ICON('check', 16) + (r ? ' Salvar' : ' Agendar');
+        erro.innerHTML = `<div class="aviso aviso-perigo">${ICON('alerta', 16)}<span>${esc(e.message)}</span></div>`;
+      }
+    };
+  };
+
+  /* ---------- Comentários e histórico ---------- */
+  function contarComentarios(d, n) {
+    P3.state.comentarios = P3.state.comentarios || {};
+    P3.state.comentarios[d.ID] = n;
+    const c = document.querySelector(`.cartao[data-id="${CSS.escape(d.ID)}"] .cartao-com`);
+    if (c) { c.hidden = !n; c.lastChild.textContent = n; }
+  }
+
+  function desenharComentarios(raiz, d, lista) {
+    const box = $('#det-comentarios .comentarios-lista', raiz);
+    if (!box) return;
+    $('#det-comentarios-n', raiz).textContent = lista.length || '';
+    box.innerHTML = lista.length ? lista.map(c => `
+      <div class="comentario${c.meu ? ' meu' : ''}" data-id="${esc(c.id)}">
+        ${P3.avatar({ nome: c.autor }, 28)}
+        <div class="comentario-corpo">
+          <div class="comentario-cab"><strong>${esc(c.autor)}</strong>
+            <span class="texto-3">${esc(P3.fmtDataHora(c.dataHora))}${c.editadoEm ? ` · <em title="Editado em ${esc(P3.fmtDataHora(c.editadoEm))}">(editado)</em>` : ''}</span>
+            ${c.podeAlterar ? `<span class="comentario-acoes"><button class="btn-icone" data-editar-com title="Editar">${ICON('lapis', 14)}</button><button class="btn-icone" data-excluir-com title="Excluir">${ICON('lixo', 14)}</button></span>` : ''}</div>
+          <div class="comentario-texto">${P3.linkificar(c.texto)}</div>
+        </div>
+      </div>`).join('') : '<p class="texto-3 anexos-vazio">Nenhum comentário ainda.</p>';
+
+    $$('.comentario', box).forEach(el => {
+      const c = lista.find(x => x.id === el.dataset.id);
+      const ed = $('[data-editar-com]', el), ex = $('[data-excluir-com]', el);
+      if (ed) ed.onclick = () => {
+        const alvo = $('.comentario-texto', el);
+        alvo.innerHTML = `<textarea rows="3" maxlength="3000">${esc(c.texto)}</textarea>
+          <div class="comentario-edicao"><button class="btn btn-pequeno" data-cancelar>Cancelar</button><button class="btn btn-pequeno btn-primario" data-salvar>Salvar</button></div>`;
+        const ta = $('textarea', alvo); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+        $('[data-cancelar]', alvo).onclick = () => desenharComentarios(raiz, d, lista);
+        $('[data-salvar]', alvo).onclick = async ev => {
+          const btn = ev.currentTarget;
+          if (!ta.value.trim()) return P3.toast('O comentário não pode ficar vazio.', 'erro');
+          btn.disabled = true;
+          try {
+            const nova = await P3_API.call('comentario.salvar', { id: c.id, texto: ta.value });
+            P3.toast('Comentário editado.');
+            desenharComentarios(raiz, d, nova);
+            recarregarHistorico(raiz, d);
+          } catch (e) { btn.disabled = false; P3.falha(e); }
+        };
+      };
+      if (ex) ex.onclick = async () => {
+        if (!await P3.confirmar('Excluir comentário?', 'O comentário será removido. A exclusão fica registrada no histórico da demanda.', 'Excluir', true)) return;
+        try {
+          const nova = await P3_API.call('comentario.excluir', { id: c.id });
+          P3.toast('Comentário excluído.');
+          contarComentarios(d, nova.length);
+          desenharComentarios(raiz, d, nova);
+          recarregarHistorico(raiz, d);
+        } catch (e) { P3.falha(e); }
+      };
+    });
+  }
+
+  function desenharHistorico(raiz, hist) {
+    const box = $('#det-historico .historico-lista', raiz);
+    if (!box) return;
+    $('#det-historico-n', raiz).textContent = hist.length || '';
+    box.innerHTML = hist.length ? hist.map(h => `
+      <li><span class="hist-ponto"></span><div>
+        <div><strong>${esc(h.acao)}</strong> <span class="texto-3">· ${esc(h.usuario)}</span></div>
+        ${h.resumo ? `<div class="hist-resumo">${esc(h.resumo)}</div>` : ''}
+        <div class="texto-3 hist-data">${esc(P3.fmtDataHora(h.dataHora))}</div></div></li>`).join('')
+      : '<li class="texto-3">Sem registros.</li>';
+  }
+
+  async function recarregarHistorico(raiz, d) {
+    if (!P3.ehGestor() || !$('#det-historico', raiz)) return;
+    try { const r = await P3_API.call('comentarios.listar', { idDemanda: d.ID }); desenharHistorico(raiz, r.historico || []); }
+    catch (e) { /* silencioso */ }
+  }
+
+  async function carregarComentarios(raiz, d) {
+    try {
+      const r = await P3_API.call('comentarios.listar', { idDemanda: d.ID });
+      desenharComentarios(raiz, d, r.comentarios);
+      if (r.historico) desenharHistorico(raiz, r.historico);
+    } catch (e) {
+      const box = $('#det-comentarios .comentarios-lista', raiz);
+      if (box) box.innerHTML = `<p class="texto-3">Não foi possível carregar os comentários.</p>`;
+    }
+    const form = $('#det-novo-com', raiz);
+    if (!form) return;
+    const ta = $('textarea', form), btn = $('button', form);
+    ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px'; btn.disabled = !ta.value.trim(); };
+    ta.onkeydown = ev => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) form.requestSubmit(); };
+    form.onsubmit = async ev => {
+      ev.preventDefault();
+      if (!ta.value.trim()) return;
+      btn.disabled = true; ta.disabled = true;
+      try {
+        const nova = await P3_API.call('comentario.salvar', { idDemanda: d.ID, texto: ta.value });
+        ta.value = ''; ta.style.height = '';
+        contarComentarios(d, nova.length);
+        desenharComentarios(raiz, d, nova);
+        recarregarHistorico(raiz, d);
+        const ult = $('#det-comentarios .comentario:last-child', raiz);
+        if (ult) ult.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      } catch (e) { P3.falha(e); btn.disabled = false; }
+      ta.disabled = false;
+    };
+  }
+
   /* ---------- Painel de detalhes ---------- */
   P3.abrirDemanda = function (id) {
     const d = acharDemanda(id);
@@ -143,6 +366,26 @@
           ${gestor ? P3.areaSoltar('det-soltar', 'Adicionar anexos', true) : ''}
         </section>` : ''}
 
+        ${gestor ? `<section class="det-secao" id="det-reunioes">
+          <h3>Reuniões prévias <span class="texto-3" id="det-reunioes-n"></span>
+            <button class="btn btn-pequeno det-h3-acao" id="det-nova-reu">${ICON('plus', 14)} Agendar</button></h3>
+          <div class="reunioes-lista"></div>
+        </section>` : ''}
+
+        <section class="det-secao" id="det-comentarios">
+          <h3>Comentários <span class="texto-3" id="det-comentarios-n"></span></h3>
+          <div class="comentarios-lista"><div class="skeleton" style="height:44px"></div></div>
+          <form class="comentario-novo" id="det-novo-com">
+            <textarea rows="1" maxlength="3000" placeholder="Escreva um comentário…"></textarea>
+            <button type="submit" class="btn-icone btn-enviar" title="Enviar (Ctrl+Enter)" disabled>${ICON('enviar', 17)}</button>
+          </form>
+        </section>
+
+        ${gestor ? `<details class="det-secao det-historico" id="det-historico">
+          <summary><h3>${ICON('historico', 15)} Histórico da demanda <span class="texto-3" id="det-historico-n"></span></h3></summary>
+          <ul class="historico-lista"><li class="texto-3">Carregando…</li></ul>
+        </details>` : ''}
+
         ${gestor ? `<p class="det-rodape texto-3">Criada por ${esc(d.Criado_Por)} em ${esc(P3.fmtDataHora(d.Criado_Em))}${d.Atualizado_Em ? `<br>Última alteração por ${esc(d.Atualizado_Por)} em ${esc(P3.fmtDataHora(d.Atualizado_Em))}` : ''}</p>` : ''}
       </div>
 
@@ -153,8 +396,13 @@
 
     const camada = P3.abrirCamada({ tipo: 'painel', classe: 'painel-lateral', titulo: d.Assunto, html });
     if ($('#det-anexos', camada.el)) carregarAnexos(camada.el, d);
+    carregarComentarios(camada.el, d);
 
     if (!gestor) return;
+    desenharReunioes(camada.el, d);
+    $('#det-nova-reu', camada.el).onclick = () => P3.formReuniao(d, null, () => desenharReunioes(camada.el, d));
+    if (P3.abrirEm === 'reunioes') { const r = $('#det-reunioes', camada.el); setTimeout(() => r.scrollIntoView({ block: 'start' }), 60); }
+    P3.abrirEm = null;
     $('#det-editar', camada.el).onclick = () => { camada.fechar(); P3.formDemanda(d); };
     $('#det-arquivar', camada.el).onclick = async ev => {
       const btn = ev.currentTarget;
@@ -247,6 +495,11 @@
           </div>
           <label class="campo"><span>Descrição / informações complementares</span><textarea name="Descricao" rows="4">${f('Descricao')}</textarea></label>
         </fieldset>
+        <fieldset class="fm-reuniao">
+          <legend>Reunião prévia <span class="texto-3">(opcional · só a P/3 vê)</span></legend>
+          <label class="interruptor"><input type="checkbox" id="fm-tem-reu"><span></span>${novo ? 'Agendar uma reunião prévia para esta demanda' : 'Agendar mais uma reunião prévia'}</label>
+          <div id="fm-reu" hidden>${camposReuniao(null, 'reu_')}</div>
+        </fieldset>
         <fieldset>
           <legend>Anexos</legend>
           ${novo ? '' : '<p class="texto-3 fm-anexos-nota">Os anexos já enviados ficam nos detalhes da demanda. Aqui você pode acrescentar novos.</p>'}
@@ -285,6 +538,11 @@
       desenharFila();
     });
     const val = n => form.elements[n].value;
+    const formatoReu = ligarFormato($('#fm-reu', camada.el), 'reu_');
+    $('#fm-tem-reu', camada.el).onchange = ev => {
+      $('#fm-reu', camada.el).hidden = !ev.target.checked;
+      if (ev.target.checked && !form.elements.reu_titulo.value) form.elements.reu_titulo.value = 'Reunião prévia — ' + (val('Assunto') || 'demanda');
+    };
 
     function atualizarNumero() {
       const ano = (val('Data_Recebimento') || '').slice(0, 4);
@@ -338,6 +596,9 @@
       }
       const ciente = $('#fm-ciente', camada.el);
       if (!msg && ciente && !ciente.checked) msg = 'Confirme que está ciente do conflito no estande de tiro.';
+      const temReu = $('#fm-tem-reu', camada.el).checked;
+      const reu = temReu ? lerReuniao($('#fm-reu', camada.el), 'reu_', formatoReu()) : null;
+      if (!msg && reu && reu.erro) msg = 'Reunião prévia: ' + reu.erro;
       if (msg) {
         erro.innerHTML = `<div class="aviso aviso-perigo">${ICON('alerta', 16)}<span>${esc(msg)}</span></div>`;
         const primeiro = $('.invalido input, .invalido select', form) || erro;
@@ -369,6 +630,11 @@
           const alvo = novo ? salvo : acharDemanda(d.ID);
           const enviados = await enviarAnexos(alvo, fila.slice(), null);
           if (enviados < fila.length) P3.toast('Alguns anexos não foram enviados. Tente de novo nos detalhes da demanda.', 'erro');
+        }
+        if (reu) {
+          btn.innerHTML = P3.spinner() + ' Agendando reunião…';
+          try { P3.state.reunioes = await P3_API.call('reuniao.salvar', Object.assign({ idDemanda: salvo.ID }, reu)); }
+          catch (e) { P3.toast('A demanda foi salva, mas a reunião não: ' + e.message, 'erro'); }
         }
         salvando = false; sujo = false;
         camada.fechar();

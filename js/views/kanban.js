@@ -46,6 +46,8 @@
         <span class="cartao-tipo">${esc(d.Tipo_Evento)}</span>
         ${d.Estande_Tiro ? `<span class="selo selo-ambar" title="Estande de tiro">${ICON('alvo', 12)}</span>` : ''}
         <span class="cartao-clipe" title="Anexos"${(P3.state.anexos || {})[d.ID] ? '' : ' hidden'}>${ICON('clipe', 12)}<b>${(P3.state.anexos || {})[d.ID] || 0}</b></span>
+        <span class="cartao-clipe cartao-com" title="Comentários"${(P3.state.comentarios || {})[d.ID] ? '' : ' hidden'}>${ICON('comentario', 12)}<b>${(P3.state.comentarios || {})[d.ID] || 0}</b></span>
+        ${(P3.state.reunioes || []).some(r => r.idDemanda === d.ID && r.dataHora >= P3.hojeYmd()) ? `<span class="selo selo-indigo" title="Reunião prévia agendada">${ICON('reuniao', 12)}</span>` : ''}
       </div>
       <h3>${esc(d.Assunto)}</h3>
       ${F.compacto ? '' : `

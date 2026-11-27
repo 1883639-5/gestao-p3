@@ -139,6 +139,31 @@
   const listaEsc = () => clone(escalas.map(sem).sort((a, b) => a.referencia.localeCompare(b.referencia) || CATS_ESC.indexOf(a.categoria) - CATS_ESC.indexOf(b.categoria) || String(a.titulo).localeCompare(String(b.titulo))));
   const listaDocs = () => clone(documentos.map(sem).sort((a, b) => b.data.localeCompare(a.data)));
 
+  /* ---------- Fase 4 (demonstração) ---------- */
+  let reunioes = [
+    { id: 'reu1', idDemanda: idDe('Operação Fronteira'), titulo: 'Alinhamento com a Receita Federal', dataHora: dia(0, 10, 0), formato: 'Online', local: 'https://meet.google.com/abc-defg-hij', descricao: 'Definir pontos de bloqueio e escala do efetivo.', criadoPor: 'jeferson.delogo@gmail.com', criadoEm: dia(-2, 9, 0) },
+    { id: 'reu2', idDemanda: idDe('Festival de Inverno'), titulo: 'Reunião com a Secretaria de Turismo', dataHora: dia(2, 9, 30), formato: 'Presencial', local: 'Secretaria de Turismo — sala 3', descricao: '', criadoPor: 'sgt.andrade@gmail.com', criadoEm: dia(-1, 14, 0) }
+  ];
+  let comentarios = [
+    { id: 'com1', idDemanda: idDe('Corrida'), autor: 'Sgt. Andrade', email: 'sgt.andrade@gmail.com', texto: 'Prefeitura confirmou a interdição às 5h30. Mapa do percurso anexado.', dataHora: dia(-1, 15, 20), editadoEm: '' },
+    { id: 'com2', idDemanda: idDe('Corrida'), autor: 'Jeferson Delogo', email: 'jeferson.delogo@gmail.com', texto: 'Ok. Solicitar apoio do BPTran pelo e-protocolo.', dataHora: dia(-1, 16, 2), editadoEm: dia(-1, 16, 5) },
+    { id: 'com3', idDemanda: idDe('Blitz'), autor: 'Adjunto CPU', email: 'adjunto.cpu@gmail.com', texto: 'Relatório recebido, obrigado.', dataHora: dia(-2, 8, 0), editadoEm: '' }
+  ];
+  let feedback = [
+    { id: 'fb1', dataHora: dia(-3, 10, 12), usuario: 'Cb. Ribeiro', email: 'cb.ribeiro@gmail.com', tipo: 'Sugestão', titulo: 'Filtro por responsável no Kanban', descricao: 'Seria útil filtrar as demandas pelo responsável.', versao: '6.3', status: 'Em Análise' },
+    { id: 'fb2', dataHora: dia(-1, 18, 40), usuario: 'Adjunto CPU', email: 'adjunto.cpu@gmail.com', tipo: 'Bug', titulo: 'Escala não abre no celular antigo', descricao: 'No Android 8 o PDF abre em branco.', versao: '6.3', status: 'Aberto' }
+  ];
+  let backups = [1, 2, 3].map(i => ({ id: 'bk' + i, nome: 'Backup_P3_14BPM_' + dia(-i) + '_02-15', url: '#', data: dia(-i, 2, 15) }));
+  const histDemo = {};
+  const nomeDe = e => (usuariosDemo.find(u => u.email === e) || {}).nome || e;
+  const hist = (id, acao, resumo) => { (histDemo[id] = histDemo[id] || []).unshift({ dataHora: dia(0, new Date().getHours(), new Date().getMinutes()), usuario: sessao ? sessao.nome : 'Sistema', acao, resumo }); };
+  demandas.forEach(d => { histDemo[d.ID] = [{ dataHora: d.Criado_Em, usuario: 'Jeferson Delogo', acao: 'Criou demanda', resumo: d.Numero_Sequencial + ' — ' + d.Assunto }]; });
+  const listaReu = () => clone(reunioes.filter(r => { const d = demandas.find(x => x.ID === r.idDemanda); return d && !d.Excluido; }).sort((a, b) => a.dataHora.localeCompare(b.dataHora)));
+  const gest = () => sessao.perfil !== 'Consultor';
+  const listaCom = id => clone(comentarios.filter(c => c.idDemanda === id).map(c => ({ id: c.id, idDemanda: c.idDemanda, autor: c.autor, texto: c.texto, dataHora: c.dataHora, editadoEm: c.editadoEm, meu: c.email === sessao.email, podeAlterar: c.email === sessao.email || gest() })));
+  const listaFb = () => clone(feedback.slice().sort((a, b) => b.dataHora.localeCompare(a.dataHora)).map(f => Object.assign({}, f, { meu: f.email === sessao.email })));
+  const agoraDemo = () => dia(0, new Date().getHours(), new Date().getMinutes());
+
   const rotas = {
     login(d) {
       sessao = PERFIS_DEMO[d.perfil] || PERFIS_DEMO.Administrador;
@@ -151,7 +176,7 @@
       return rotas.login(d);
     },
     bootstrap() {
-      const r = { usuario: sessao, colunas: colunas.filter(c => c.ativa !== false), etiquetas, tipos, versao: '6.2', hoje: dia(0) };
+      const r = { usuario: sessao, colunas: colunas.filter(c => c.ativa !== false), etiquetas, tipos, versao: '6.4', hoje: dia(0) };
       if (sessao.perfil === 'Consultor') {
         const campos = ['ID', 'Numero_Sequencial', 'Assunto', 'Tipo_Evento', 'Modalidades', 'Local', 'Data_Inicio', 'Data_Fim', 'ID_Coluna', 'Descricao', 'Estande_Tiro'];
         r.demandas = demandas.filter(d => d.ID_Coluna === 'col_3' && !d.Arquivado && !d.Excluido && d.Tipo_Evento !== 'Reunião')
@@ -165,6 +190,10 @@
       r.anexos = {};
       r.demandas.forEach(d => { const n = anexos.filter(a => a.idDemanda === d.ID && (sessao.perfil !== 'Consultor' || a.visivel)).length; if (n) r.anexos[d.ID] = n; });
       r.escalasHoje = listaEsc().filter(e => e.tipo === 'Diária' && e.referencia === dia(0));
+      r.comentarios = {};
+      r.demandas.forEach(d => { const n = comentarios.filter(c => c.idDemanda === d.ID).length; if (n) r.comentarios[d.ID] = n; });
+      if (gest()) r.reunioes = listaReu();
+      if (sessao.perfil === 'Administrador') r.feedbackAbertos = feedback.filter(f => f.status === 'Aberto').length;
       return clone(r);
     },
     'demanda.salvar'(d) {
@@ -173,7 +202,7 @@
         const atual = demandas.find(x => x.ID === d.ID);
         Object.assign(atual, d, { Estande_Tiro: d.Tipo_Evento === 'Instrução' && !!d.Estande_Tiro });
         if (atual.Ano !== a) { const s = proximos()[a] || 1; Object.assign(atual, { Ano: a, Seq: String(s), Numero_Sequencial: String(s).padStart(3, '0') + '/' + a }); }
-        log('Editou demanda', atual.Numero_Sequencial);
+        log('Editou demanda', atual.Numero_Sequencial); hist(atual.ID, 'Editou demanda', atual.Numero_Sequencial);
         return clone(atual);
       }
       const s = proximos()[a] || 1;
@@ -188,7 +217,7 @@
     },
     'demanda.mover'(d) {
       const x = demandas.find(y => y.ID === d.id); x.ID_Coluna = d.colunaId;
-      log('Moveu demanda', x.Numero_Sequencial);
+      log('Moveu demanda', x.Numero_Sequencial); hist(x.ID, 'Moveu demanda', x.Numero_Sequencial + ' → ' + (colunas.find(c => c.id === d.colunaId) || {}).nome);
       return clone(x);
     },
     'demanda.arquivar'(d) {
@@ -299,6 +328,59 @@
     'solicitacao.aprovar'(d) {
       const s = solicitacoes.find(x => x.email === d.email);
       return rotas['usuario.salvar']({ email: d.email, nome: s ? s.nome : '', perfil: d.perfil, ativo: true });
+    },
+    'reuniao.salvar'(d) {
+      exigirGestor();
+      if (!d.titulo || !d.dataHora) throw erro('Informe título, data e hora.');
+      if (d.id) Object.assign(reunioes.find(r => r.id === d.id), { titulo: d.titulo, dataHora: d.dataHora, formato: d.formato, local: d.local, descricao: d.descricao });
+      else reunioes.push({ id: 'reu' + Date.now(), idDemanda: d.idDemanda, titulo: d.titulo, dataHora: d.dataHora, formato: d.formato, local: d.local, descricao: d.descricao, criadoPor: sessao.email, criadoEm: agoraDemo() });
+      hist(d.idDemanda, d.id ? 'Editou reunião' : 'Agendou reunião', d.titulo + ' em ' + d.dataHora.replace('T', ' '));
+      return listaReu();
+    },
+    'reuniao.excluir'(d) { exigirGestor(); const r = reunioes.find(x => x.id === d.id); reunioes = reunioes.filter(x => x !== r); hist(r.idDemanda, 'Excluiu reunião', r.titulo); return listaReu(); },
+    'reunioes.listar'() { exigirGestor(); return listaReu(); },
+    'comentarios.listar'(d) {
+      const dem = demandas.find(x => x.ID === d.idDemanda);
+      if (!gest() && !visivelCons(dem)) throw erro('Sem permissão.', 'PERMISSAO');
+      const r = { comentarios: listaCom(d.idDemanda) };
+      if (gest()) r.historico = clone(histDemo[d.idDemanda] || []);
+      return r;
+    },
+    'comentario.salvar'(d) {
+      if (!String(d.texto || '').trim()) throw erro('Escreva o comentário.');
+      if (d.id) {
+        const c = comentarios.find(x => x.id === d.id);
+        if (c.email !== sessao.email && !gest()) throw erro('Você só pode editar os seus próprios comentários.');
+        hist(c.idDemanda, 'Editou comentário', `De: "${c.texto}" → Para: "${d.texto.trim()}"`);
+        c.texto = d.texto.trim(); c.editadoEm = agoraDemo();
+        return listaCom(c.idDemanda);
+      }
+      comentarios.push({ id: 'com' + Date.now(), idDemanda: d.idDemanda, autor: sessao.nome, email: sessao.email, texto: d.texto.trim(), dataHora: agoraDemo(), editadoEm: '' });
+      hist(d.idDemanda, 'Comentou', '"' + d.texto.trim() + '"');
+      return listaCom(d.idDemanda);
+    },
+    'comentario.excluir'(d) {
+      const c = comentarios.find(x => x.id === d.id);
+      if (c.email !== sessao.email && !gest()) throw erro('Você só pode excluir os seus próprios comentários.');
+      comentarios = comentarios.filter(x => x !== c);
+      hist(c.idDemanda, 'Excluiu comentário', '"' + c.texto + '"' + (c.email !== sessao.email ? ' (autor: ' + c.autor + ')' : ''));
+      return listaCom(c.idDemanda);
+    },
+    'feedback.listar'() { return listaFb(); },
+    'feedback.enviar'(d) {
+      if (!d.titulo || !d.descricao) throw erro('Preencha título e descrição.');
+      feedback.push({ id: 'fb' + Date.now(), dataHora: agoraDemo() + ':' + String(new Date().getSeconds()).padStart(2, '0'), usuario: sessao.nome, email: sessao.email, tipo: d.tipo, titulo: d.titulo, descricao: d.descricao, versao: d.versao, status: 'Aberto' });
+      return listaFb();
+    },
+    'feedback.status'(d) { if (sessao.perfil !== 'Administrador') throw erro('Sem permissão.'); feedback.find(f => f.id === d.id).status = d.status; return listaFb(); },
+    'sistema.dados'() {
+      return clone({ instalado: true, automatico: true, hora: 2, dias: 30, ultimo: backups[0] ? backups[0].data : '', backups, pastaUrl: '#', agenda: { nome: 'Agenda - Sistema P/3 14º BPM', url: '#' } });
+    },
+    'backup.agora'() {
+      const h = new Date();
+      backups.unshift({ id: 'bk' + Date.now(), nome: 'Backup_P3_14BPM_' + dia(0) + '_' + pad(h.getHours()) + '-' + pad(h.getMinutes()), url: '#', data: agoraDemo() });
+      log('Backup manual', backups[0].nome);
+      return rotas['sistema.dados']();
     },
     'solicitacao.recusar'(d) {
       solicitacoes = solicitacoes.filter(s => s.email !== d.email);

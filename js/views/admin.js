@@ -157,17 +157,77 @@
     desenhar(el);
   }
 
+  /* ---------- Sistema: backup e Google Agenda ---------- */
+  let sistema = null;
+  function abaSistema() {
+    if (!sistema) return '<div class="skeleton" style="height:120px;margin-bottom:16px"></div><div class="skeleton" style="height:220px"></div>';
+    const s = sistema;
+    if (!s.instalado && !s.backups.length) {
+      return `<div class="aviso">${ICON('alerta', 16)}<div><strong>Integrações ainda não instaladas</strong><br>
+        No editor do Apps Script, execute a função <b>instalarFase4</b> uma vez e autorize o acesso ao Google Agenda.
+        Ela cria a agenda “Agenda - Sistema P/3 14º BPM”, a pasta de backups e o backup diário automático.</div></div>`;
+    }
+    return `<div class="sis-cards">
+        <section class="painel sis-card">
+          <header class="painel-cab"><h2>${ICON('banco', 16)} Backup da planilha</h2>
+            <span class="selo ${s.automatico ? 'selo-verde' : 'selo-ambar'}">${s.automatico ? 'Automático ligado' : 'Automático desligado'}</span></header>
+          <div class="painel-pad">
+            <p class="texto-2">${s.automatico ? `Uma cópia completa da planilha é feita todo dia entre ${s.hora}h e ${s.hora + 1}h.` : 'O backup diário não está agendado. Execute instalarFase4 no editor para ligar.'}
+              Cópias com mais de ${s.dias} dias vão para a lixeira automaticamente.</p>
+            <div class="sis-linha"><span class="texto-3">Último backup</span><strong>${s.ultimo ? esc(P3.fmtDataHora(s.ultimo)) : '—'}</strong></div>
+            <div class="sis-acoes"><button class="btn btn-primario" id="sis-backup">${ICON('banco', 16)} Fazer backup agora</button>
+              ${s.pastaUrl ? `<a class="btn" href="${esc(s.pastaUrl)}" target="_blank" rel="noopener">${ICON('externo', 16)} Abrir pasta no Drive</a>` : ''}</div>
+          </div>
+        </section>
+        <section class="painel sis-card">
+          <header class="painel-cab"><h2>${ICON('agenda', 16)} Google Agenda</h2>
+            <span class="selo ${s.agenda ? 'selo-verde' : 'selo-ambar'}">${s.agenda ? 'Sincronizando' : 'Desligado'}</span></header>
+          <div class="painel-pad">
+            ${s.agenda ? `<p class="texto-2">Demandas e reuniões prévias são enviadas automaticamente para a agenda <b>${esc(s.agenda.nome)}</b> ao cadastrar, editar, mover, excluir ou restaurar.</p>
+              <p class="texto-3">Para a equipe ver no celular, compartilhe essa agenda no Google Agenda (Configurações da agenda → Compartilhar com pessoas específicas).</p>
+              <div class="sis-acoes"><a class="btn" href="${esc(s.agenda.url)}" target="_blank" rel="noopener">${ICON('externo', 16)} Abrir no Google Agenda</a></div>`
+              : '<p class="texto-2">Execute <b>instalarFase4</b> no editor do Apps Script para criar a agenda.</p>'}
+          </div>
+        </section>
+      </div>
+      <section class="painel">
+        <header class="painel-cab"><h2>Backups recentes</h2><span class="texto-3">${s.backups.length} ${s.backups.length === 1 ? 'cópia' : 'cópias'}</span></header>
+        ${s.backups.length ? `<div class="doc-lista">${s.backups.map(b => `<div class="doc-linha">
+          <span class="arq-ico arq-planilha">${ICON('banco', 18)}</span>
+          <span class="doc-nome"><strong>${esc(b.nome)}</strong><span class="texto-3">${esc(P3.fmtDataHora(b.data))}</span></span>
+          <a class="btn-icone" href="${esc(b.url)}" target="_blank" rel="noopener" title="Abrir cópia no Google Planilhas">${ICON('externo', 16)}</a></div>`).join('')}</div>`
+          : `<div class="vazio">${ICON('banco', 18)}<span>Nenhum backup ainda.</span></div>`}
+      </section>
+      <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>Para restaurar, abra a cópia desejada, confira os dados e copie as abas para a planilha principal (ou peça ajuda à P/3 antes).</span></p>`;
+  }
+
+  function ligarSistema(el) {
+    if (!sistema) {
+      P3_API.call('sistema.dados').then(r => { sistema = r; if (aba === 'sistema') desenhar(el); })
+        .catch(e => { P3.falha(e); sistema = { instalado: false, backups: [] }; if (aba === 'sistema') desenhar(el); });
+      return;
+    }
+    const b = $('#sis-backup', el);
+    if (b) b.onclick = async () => {
+      b.disabled = true; b.innerHTML = P3.spinner() + ' Copiando planilha…';
+      try { sistema = await P3_API.call('backup.agora'); P3.toast('Backup concluído.'); }
+      catch (e) { P3.falha(e); }
+      desenhar(el);
+    };
+  }
+
   function desenhar(el) {
     const n = dados.solicitacoes.length;
     P3.state.solicitacoesPendentes = n;
     P3.atualizarBadges();
-    const abas = [['usuarios', 'Usuários', 'usuarios'], ['solicitacoes', 'Solicitações', 'caixa'], ['colunas', 'Colunas', 'colunas'], ['auditoria', 'Auditoria', 'historico']];
+    const abas = [['usuarios', 'Usuários', 'usuarios'], ['solicitacoes', 'Solicitações', 'caixa'], ['colunas', 'Colunas', 'colunas'], ['auditoria', 'Auditoria', 'historico'], ['sistema', 'Backup e agenda', 'banco']];
     el.innerHTML = `
       <div class="abas">${abas.map(([id, rot, ico]) => `<button class="aba${aba === id ? ' ativa' : ''}" data-aba="${id}">${ICON(ico, 16)} ${rot}${id === 'solicitacoes' && n ? ` <b class="badge">${n}</b>` : ''}</button>`).join('')}</div>
-      <div class="admin-corpo">${aba === 'usuarios' ? abaUsuarios() : aba === 'solicitacoes' ? abaSolicitacoes() : aba === 'colunas' ? abaColunas() : abaAuditoria()}</div>`;
+      <div class="admin-corpo">${aba === 'usuarios' ? abaUsuarios() : aba === 'solicitacoes' ? abaSolicitacoes() : aba === 'colunas' ? abaColunas() : aba === 'sistema' ? abaSistema() : abaAuditoria()}</div>`;
 
     $$('[data-aba]', el).forEach(b => b.onclick = () => { aba = b.dataset.aba; desenhar(el); });
     if (aba === 'colunas') ligarColunas(el);
+    if (aba === 'sistema') ligarSistema(el);
 
     const novo = $('#ad-novo', el);
     if (novo) novo.onsubmit = async ev => {
@@ -214,7 +274,7 @@
     el.innerHTML = `<div class="abas"><div class="skeleton" style="height:36px;width:320px"></div></div>
       <div class="skeleton" style="height:140px;margin-bottom:16px"></div><div class="skeleton" style="height:320px"></div>`;
     try {
-      colunas = null; editCol = null;
+      colunas = null; editCol = null; sistema = null;
       dados = await P3_API.call('admin.dados');
       if (location.hash.indexOf('#/admin') === 0 || !location.hash) desenhar(el);
     } catch (e) {

@@ -2,7 +2,7 @@
 (function () {
   const API = window.P3_API;
   const CFG = window.P3_CONFIG;
-  const VERSAO = '6.3';
+  const VERSAO = '6.4';
   const ASSINATURA = 'Sistema desenvolvido pela 3ª Seção do 14º BPM · Versão ' + VERSAO;
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -141,9 +141,10 @@
     { id: 'numeracao', rotulo: 'Numeração', icone: 'numeracao', perfis: GEST, grupo: 'Operacional' },
     { id: 'escalas', rotulo: 'Escalas', icone: 'escalas', perfis: TODOS, grupo: 'Publicações' },
     { id: 'documentos', rotulo: 'Documentos', icone: 'documentos', perfis: TODOS, grupo: 'Publicações' },
-    { id: 'relatorios', rotulo: 'Relatórios', icone: 'relatorios', perfis: GEST, grupo: 'Gestão', breve: true },
+    { id: 'relatorios', rotulo: 'Relatórios', icone: 'relatorios', perfis: GEST, grupo: 'Gestão' },
     { id: 'etiquetas', rotulo: 'Etiquetas', icone: 'etiquetas', perfis: GEST, grupo: 'Gestão' },
-    { id: 'admin', rotulo: 'Administração', icone: 'admin', perfis: ['Administrador'], grupo: 'Gestão' }
+    { id: 'admin', rotulo: 'Administração', icone: 'admin', perfis: ['Administrador'], grupo: 'Gestão' },
+    { id: 'atualizacoes', rotulo: 'Atualizações', icone: 'atualizacoes', perfis: TODOS, grupo: 'Sistema' }
   ];
   P3.navPermitida = () => P3.NAV.filter(n => n.perfis.includes(P3.state.usuario.perfil));
   P3.inicio = () => (P3.ehGestor() ? 'hoje' : 'concluidas');
@@ -331,6 +332,8 @@
       ${ICON(n.icone, 18)}<span>${n.rotulo}</span>
       ${n.breve ? '<em class="tag-breve">em breve</em>' : ''}
       ${n.id === 'admin' ? '<b class="badge" data-badge-admin hidden></b>' : ''}
+      ${n.id === 'hoje' ? '<b class="badge" data-badge-hoje hidden></b>' : ''}
+      ${n.id === 'atualizacoes' ? '<b class="badge badge-suave" data-badge-feedback hidden></b>' : ''}
     </a>`;
   }
 
@@ -380,7 +383,7 @@
             if (id === '+') return `<button class="barra-mais-btn" onclick="P3.novaDemanda()" aria-label="Nova demanda">${ICON('plus', 24)}</button>`;
             if (id === 'mais') return `<button class="barra-item" onclick="P3.abrirMais()">${ICON('mais', 22)}<span>Mais</span><b class="badge" data-badge-admin hidden></b></button>`;
             const n = P3.NAV.find(x => x.id === id);
-            return `<a class="barra-item" href="#/${n.id}" data-nav="${n.id}">${ICON(n.icone, 22)}<span>${n.rotulo}</span></a>`;
+            return `<a class="barra-item" href="#/${n.id}" data-nav="${n.id}">${ICON(n.icone, 22)}<span>${n.rotulo}</span>${n.id === 'hoje' ? '<b class="badge" data-badge-hoje hidden></b>' : ''}</a>`;
           }).join('')}
         </nav>
       </div>`;
@@ -390,6 +393,10 @@
   function atualizarBadges() {
     const n = P3.state.solicitacoesPendentes || 0;
     $$('[data-badge-admin]').forEach(b => { b.hidden = !n; b.textContent = n; });
+    const al = P3.alertas ? P3.alertas().filter(a => a.nivel === 'perigo').length : 0;
+    $$('[data-badge-hoje]').forEach(b => { b.hidden = !al; b.textContent = al; b.title = 'Alertas importantes'; });
+    const fb = P3.ehAdmin() ? P3.state.feedbackAbertos || 0 : 0;
+    $$('[data-badge-feedback]').forEach(b => { b.hidden = !fb; b.textContent = fb; });
   }
   P3.atualizarBadges = atualizarBadges;
 
@@ -428,6 +435,7 @@
     el.className = 'conteudo conteudo-' + id;
     el.scrollTop = 0;
     view(el, P3.NAV.find(n => n.id === id));
+    atualizarBadges();
   }
   P3.renderRota = renderRota;
   window.addEventListener('hashchange', renderRota);

@@ -14,11 +14,27 @@
   const inicioSemana = d => addDias(d, -((d.getDay() + 6) % 7)); // segunda-feira
   const movel = () => window.innerWidth <= 768;
 
+  /** Reuniões prévias viram eventos de 1 hora (só a P/3 recebe essa lista). */
+  function eventosReuniao() {
+    const dem = {};
+    (P3.state.demandas || []).forEach(d => { dem[d.ID] = d; });
+    return (P3.state.reunioes || []).filter(r => dem[r.idDemanda] && !dem[r.idDemanda].Excluido).map(r => {
+      const f = P3.parse(r.dataHora); f.setHours(f.getHours() + 1);
+      return {
+        ID: r.idDemanda, _reuniao: r, Assunto: r.titulo, Tipo_Evento: 'Reunião prévia',
+        Numero_Sequencial: dem[r.idDemanda].Numero_Sequencial, Data_Inicio: r.dataHora,
+        Data_Fim: P3.ymd(f) + 'T' + pad(f.getHours()) + ':' + pad(f.getMinutes()),
+        Local: r.formato === 'Online' ? 'Online' : r.local
+      };
+    });
+  }
+  const ehReuniao = d => !!d._reuniao || d.Tipo_Evento === 'Reunião';
+
   function eventos() {
-    return (P3.state.demandas || []).filter(d => {
-      if (d.Arquivado || d.Excluido || !d.Data_Inicio) return false;
-      if (A.filtro === 'reunioes') return d.Tipo_Evento === 'Reunião';
-      if (A.filtro === 'demandas') return d.Tipo_Evento !== 'Reunião';
+    const dem = (P3.state.demandas || []).filter(d => !d.Arquivado && !d.Excluido && d.Data_Inicio);
+    return dem.concat(eventosReuniao()).filter(d => {
+      if (A.filtro === 'reunioes') return ehReuniao(d);
+      if (A.filtro === 'demandas') return !ehReuniao(d);
       return true;
     }).sort((a, b) => String(a.Data_Inicio).localeCompare(String(b.Data_Inicio)));
   }
@@ -28,13 +44,13 @@
 
   function cor(d) {
     if (d.Estande_Tiro) return COR_ESTANDE;
-    if (d.Tipo_Evento === 'Reunião') return COR_REUNIAO;
+    if (ehReuniao(d)) return COR_REUNIAO;
     const c = P3.coluna(d.ID_Coluna);
     return c ? c.cor : '#71717a';
   }
   function icone(d) {
     if (d.Estande_Tiro) return ICON('alvo', 12);
-    if (d.Tipo_Evento === 'Reunião') return ICON('reuniao', 12);
+    if (ehReuniao(d)) return ICON('reuniao', 12);
     return '';
   }
   function horaNoDia(d, dia) {
@@ -59,7 +75,7 @@
       html += `<div class="cal-dia${fora ? ' fora' : ''}${k === hoje ? ' hoje' : ''}">
         <button class="cal-num" data-dia="${k}" title="Ver o dia">${dia.getDate()}</button>
         <div class="cal-evs">
-          ${doDia.slice(0, lim).map(e => `<button class="cal-ev" data-abrir="${esc(e.ID)}" style="--c:${esc(cor(e))}" title="${esc(e.Assunto)}">
+          ${doDia.slice(0, lim).map(e => `<button class="cal-ev" data-abrir="${esc(e.ID)}"${e._reuniao ? ' data-reu="1"' : ''} style="--c:${esc(cor(e))}" title="${esc((e._reuniao ? '[Reunião] ' : '') + e.Assunto)}">
             <i></i><span class="cal-ev-hora">${horaNoDia(e, k)}</span><span class="cal-ev-tit">${esc(e.Assunto)}</span></button>`).join('')}
           ${doDia.length > lim ? `<button class="cal-mais" data-dia="${k}">+${doDia.length - lim}</button>` : ''}
         </div></div>`;
@@ -77,7 +93,7 @@
       html += `<section class="sem-dia${k === hoje ? ' hoje' : ''}">
         <button class="sem-cab" data-dia="${k}"><span>${SEM[i]}</span><b>${dia.getDate()}</b></button>
         <div class="sem-evs">${doDia.length ? doDia.map(e => `
-          <button class="sem-ev" data-abrir="${esc(e.ID)}" style="--c:${esc(cor(e))}">
+          <button class="sem-ev" data-abrir="${esc(e.ID)}"${e._reuniao ? ' data-reu="1"' : ''} style="--c:${esc(cor(e))}">
             <span class="sem-ev-hora">${icone(e)}${ini(e) === k ? P3.fmtHora(e.Data_Inicio) + (fim(e) === k ? '–' + P3.fmtHora(e.Data_Fim) : '') : 'continua'}</span>
             <strong>${esc(e.Assunto)}</strong>
             ${e.Local ? `<span class="texto-3">${esc(e.Local)}</span>` : ''}
@@ -90,13 +106,13 @@
   /* ---------- Dia e lista ---------- */
   function linha(e, dia) {
     const varios = ini(e) !== fim(e);
-    return `<button class="linha-evento" data-abrir="${esc(e.ID)}">
+    return `<button class="linha-evento" data-abrir="${esc(e.ID)}"${e._reuniao ? ' data-reu="1"' : ''}>
       <span class="linha-hora">${varios && ini(e) !== dia ? '<small>continua</small>' : P3.fmtHora(e.Data_Inicio)}<small>${varios ? 'até ' + P3.fmtDataCurta(e.Data_Fim) : P3.fmtHora(e.Data_Fim)}</small></span>
       <span class="linha-barra" style="background:${esc(cor(e))}"></span>
       <span class="linha-corpo"><strong>${esc(e.Assunto)}</strong>
-        <span class="texto-3">${esc(e.Tipo_Evento)}${e.Local ? ' · ' + esc(e.Local) : ''}</span></span>
+        <span class="texto-3">${e._reuniao ? 'Reunião prévia · ' + esc(e.Numero_Sequencial) : esc(e.Tipo_Evento)}${e.Local ? ' · ' + esc(e.Local) : ''}</span></span>
       ${e.Estande_Tiro ? `<span class="selo selo-ambar" title="Estande de tiro">${ICON('alvo', 14)}</span>` : ''}
-      ${e.Tipo_Evento === 'Reunião' ? `<span class="selo selo-indigo" title="Reunião">${ICON('reuniao', 14)}</span>` : ''}
+      ${ehReuniao(e) ? `<span class="selo selo-indigo" title="${e._reuniao ? 'Reunião prévia da demanda' : 'Reunião'}">${ICON('reuniao', 14)}</span>` : ''}
       <span class="num">${esc(e.Numero_Sequencial)}</span>
     </button>`;
   }
@@ -186,7 +202,7 @@
     const p = $('#ag-periodo', el); if (p) p.onchange = () => { A.periodo = p.value; desenhar(el); };
     const f = $('#ag-filtro', el); if (f) f.onchange = () => { A.filtro = f.value; desenhar(el); };
     $$('[data-dia]', el).forEach(b => b.onclick = () => { A.ref = P3.parse(b.dataset.dia); A.modo = 'dia'; desenhar(el); });
-    $$('[data-abrir]', el).forEach(b => b.onclick = ev => { ev.stopPropagation(); P3.abrirDemanda(b.dataset.abrir); });
+    $$('[data-abrir]', el).forEach(b => b.onclick = ev => { ev.stopPropagation(); if (b.dataset.reu) P3.abrirEm = 'reunioes'; P3.abrirDemanda(b.dataset.abrir); });
   }
 
   function salvar() { try { localStorage.setItem('p3_agenda_modo', A.modo); } catch (e) {} }

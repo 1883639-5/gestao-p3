@@ -37,6 +37,50 @@
     </button>`;
   }
 
+  /** Alertas automáticos para a P/3. Cada um: {nivel: 'perigo'|'atencao'|'info', ico, titulo, texto, abrir?, link?} */
+  P3.alertas = function () {
+    if (!P3.ehGestor()) return [];
+    const hoje = P3.hojeYmd(), lista = ativas(), out = [];
+    const amanha = P3.ymd(new Date(Date.now() + 86400000));
+
+    // 1. Conflito no estande de tiro (instruções futuras na mesma faixa de datas)
+    const est = lista.filter(d => d.Estande_Tiro && String(d.Data_Fim || d.Data_Inicio).slice(0, 10) >= hoje);
+    const vistos = {};
+    est.forEach(a => est.forEach(b => {
+      if (a.ID >= b.ID) return;
+      const ai = String(a.Data_Inicio).slice(0, 10), af = String(a.Data_Fim).slice(0, 10);
+      const bi = String(b.Data_Inicio).slice(0, 10), bf = String(b.Data_Fim).slice(0, 10);
+      if (ai <= bf && bi <= af && !vistos[a.ID + b.ID]) {
+        vistos[a.ID + b.ID] = 1;
+        out.push({ nivel: 'perigo', ico: 'alvo', titulo: 'Conflito no estande de tiro',
+          texto: `${a.Numero_Sequencial} e ${b.Numero_Sequencial} reservam o estande no mesmo período (${P3.fmtDataCurta(ai > bi ? ai : bi)}).`, abrir: a.ID });
+      }
+    }));
+
+    // 2. Prazos internos vencidos
+    const abertas = lista.filter(d => !P3.concluida(d));
+    const venc = abertas.filter(d => d.Prazo && d.Prazo < hoje);
+    if (venc.length) out.push({ nivel: 'perigo', ico: 'bandeira', titulo: venc.length === 1 ? 'Prazo interno vencido' : venc.length + ' prazos internos vencidos',
+      texto: venc.slice(0, 3).map(d => `${d.Numero_Sequencial} — ${d.Assunto}`).join(' · ') + (venc.length > 3 ? ' …' : ''), abrir: venc.length === 1 ? venc[0].ID : null, link: venc.length > 1 ? '#/kanban' : null });
+
+    // 3. Eventos de hoje/amanhã que ainda não foram concluídos
+    const proximas = abertas.filter(d => { const i = String(d.Data_Inicio).slice(0, 10); return i === hoje || i === amanha; });
+    proximas.forEach(d => out.push({ nivel: 'atencao', ico: 'relogio', titulo: `Evento ${String(d.Data_Inicio).slice(0, 10) === hoje ? 'hoje' : 'amanhã'} ainda em aberto`,
+      texto: `${d.Numero_Sequencial} — ${d.Assunto} (${P3.fmtPeriodo(d.Data_Inicio, d.Data_Fim)}) · ${(P3.coluna(d.ID_Coluna) || {}).nome || ''}`, abrir: d.ID }));
+
+    // 4. Reuniões prévias hoje
+    (P3.state.reunioes || []).filter(r => r.dataHora.slice(0, 10) === hoje && lista.some(d => d.ID === r.idDemanda)).forEach(r =>
+      out.push({ nivel: 'info', ico: 'reuniao', titulo: `Reunião hoje às ${P3.fmtHora(r.dataHora)}`, texto: r.titulo + (r.formato === 'Online' ? ' · online' : r.local ? ' · ' + r.local : ''), abrir: r.idDemanda, reu: true }));
+
+    // 5. Administração
+    if (P3.ehAdmin()) {
+      const s = P3.state.solicitacoesPendentes || 0, f = P3.state.feedbackAbertos || 0;
+      if (s) out.push({ nivel: 'info', ico: 'usuarios', titulo: s === 1 ? '1 pedido de acesso aguardando' : s + ' pedidos de acesso aguardando', texto: 'Aprove ou recuse na Administração.', link: '#/admin' });
+      if (f) out.push({ nivel: 'info', ico: 'atualizacoes', titulo: f === 1 ? '1 bug/sugestão em aberto' : f + ' bugs/sugestões em aberto', texto: 'Veja em Atualizações.', link: '#/atualizacoes' });
+    }
+    return out;
+  };
+
   P3.views.hoje = function (el) {
     const u = P3.state.usuario;
     const agora = new Date();
@@ -72,7 +116,14 @@
           <a href="#/escalas"><em>Ver escalas ${ICON('seta', 14)}</em></a></div>`
       : `<a class="faixa-escala pendente" href="#/escalas">${ICON('escalas', 18)}<span><strong>Escala de hoje ainda não publicada</strong><span class="texto-3">Publique o PDF na tela Escalas</span></span><em>Ir para Escalas ${ICON('seta', 14)}</em></a>`;
 
-    el.innerHTML = `${faixa}
+    const alertas = P3.alertas();
+    const blocoAlertas = alertas.length ? `<section class="alertas">${alertas.map((a, i) => `
+      <${a.link ? `a href="${a.link}"` : 'button'} class="alerta alerta-${a.nivel}" data-alerta="${i}">
+        <span class="alerta-ico">${ICON(a.ico, 16)}</span>
+        <span class="alerta-corpo"><strong>${esc(a.titulo)}</strong><span>${esc(a.texto)}</span></span>
+        ${ICON('seta', 14)}</${a.link ? 'a' : 'button'}>`).join('')}</section>` : '';
+
+    el.innerHTML = `${faixa}${blocoAlertas}
       <section class="kpis">
         ${kpi('Em aberto', abertas.length, 'demandas não concluídas', 'kanban')}
         ${kpi('Eventos hoje', deHoje.length, deHoje.length ? 'acontecendo hoje' : 'nenhum evento hoje', 'agenda', deHoje.length > 0)}
@@ -100,6 +151,7 @@
       </div>`;
 
     P3.$$('[data-abrir]', el).forEach(b => b.onclick = () => P3.abrirDemanda(b.dataset.abrir));
+    P3.$$('button[data-alerta]', el).forEach(b => b.onclick = () => { const a = alertas[b.dataset.alerta]; if (a.reu) P3.abrirEm = 'reunioes'; if (a.abrir) P3.abrirDemanda(a.abrir); });
     P3.$$('[data-escala]', el).forEach(b => b.onclick = () => { const e = eh.find(x => x.id === b.dataset.escala); P3.abrirArquivo('escala', e.id, e.nome); });
   };
 
