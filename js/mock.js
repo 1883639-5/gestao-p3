@@ -1,0 +1,171 @@
+/* MODO DEMONSTRAÇÃO — dados fictícios em memória, só para visualizar o sistema.
+   Nada aqui é enviado a lugar nenhum. Some quando API_URL é preenchida. */
+(function () {
+  const pad = n => String(n).padStart(2, '0');
+  const hoje = new Date();
+  const dia = (delta, h, m) => {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + delta, h || 0, m || 0);
+    return h === undefined
+      ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+      : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const ano = String(hoje.getFullYear());
+
+  const colunas = [
+    { id: 'col_1', nome: 'Recebido', ordem: 1, cor: '#3b82f6', conclusao: false },
+    { id: 'col_2', nome: 'Em Andamento', ordem: 2, cor: '#f59e0b', conclusao: false },
+    { id: 'col_3', nome: 'Concluído', ordem: 3, cor: '#10b981', conclusao: true }
+  ];
+  const etiquetas = [
+    { id: 'etq_1', nome: 'RPA', cor: '#2563eb' },
+    { id: 'etq_2', nome: 'CHOQUE', cor: '#dc2626' },
+    { id: 'etq_3', nome: 'ROCAM', cor: '#7c3aed' },
+    { id: 'etq_4', nome: 'Trânsito', cor: '#0891b2' },
+    { id: 'etq_5', nome: 'Turismo', cor: '#16a34a' }
+  ];
+  const tipos = ['Policiamento Ordinário', 'Operação Policial', 'Escolta', 'Instrução', 'Reunião'];
+
+  let seq = 0;
+  const D = (o) => {
+    seq++;
+    return Object.assign({
+      ID: 'demo-' + seq, Seq: String(seq), Ano: ano, Numero_Sequencial: pad(seq).padStart(3, '0') + '/' + ano,
+      Data_Recebimento: dia(-20 + seq), Num_Oficio: 'Of. ' + (100 + seq * 7) + '/' + ano, E_Protocolo: seq % 2 ? '23.' + (481000 + seq * 13) + '-' + seq : '',
+      Data_Oficio: dia(-22 + seq), Responsavel: seq % 3 ? '2º Ten. Delogo' : 'Sgt. Andrade', Prazo: '', Descricao: '',
+      Estande_Tiro: false, Arquivado: false, Excluido: false, Efetivo_Solicitado: '',
+      Criado_Por: 'admin@demo', Criado_Em: dia(-20 + seq, 9, 12), Atualizado_Por: '', Atualizado_Em: ''
+    }, o);
+  };
+
+  let demandas = [
+    D({ Origem: 'Prefeitura de Foz do Iguaçu', Assunto: 'Corrida Internacional das Cataratas', Tipo_Evento: 'Policiamento Ordinário', Modalidades: 'etq_4,etq_5', Local: 'Av. das Cataratas, km 18', Data_Inicio: dia(0, 6, 0), Data_Fim: dia(0, 12, 0), Efetivo_Solicitado: '24 policiais', ID_Coluna: 'col_2', Prazo: dia(-1), Descricao: 'Interdição parcial da via entre 5h30 e 12h. Apoio do BPTran solicitado.' }),
+    D({ Origem: '5º CRPM', Assunto: 'Operação Fronteira Segura', Tipo_Evento: 'Operação Policial', Modalidades: 'etq_2,etq_3', Local: 'Ponte da Amizade', Data_Inicio: dia(0, 14, 0), Data_Fim: dia(2, 22, 0), Efetivo_Solicitado: '40 policiais', ID_Coluna: 'col_2', Prazo: dia(1) }),
+    D({ Origem: 'Fórum de Foz do Iguaçu', Assunto: 'Escolta de preso para audiência', Tipo_Evento: 'Escolta', Modalidades: 'etq_1', Local: 'Fórum Estadual', Data_Inicio: dia(1, 8, 30), Data_Fim: dia(1, 11, 0), Efetivo_Solicitado: '4 policiais', ID_Coluna: 'col_1', Prazo: dia(0) }),
+    D({ Origem: 'P/3 – 14º BPM', Assunto: 'Instrução de tiro — armamento portátil', Tipo_Evento: 'Instrução', Modalidades: '', Local: 'Estande do 14º BPM', Data_Inicio: dia(3, 8, 0), Data_Fim: dia(3, 17, 0), Efetivo_Solicitado: '30 alunos', ID_Coluna: 'col_1', Estande_Tiro: true, Prazo: dia(2) }),
+    D({ Origem: 'Secretaria de Turismo', Assunto: 'Festival de Inverno — Marco das Três Fronteiras', Tipo_Evento: 'Policiamento Ordinário', Modalidades: 'etq_5,etq_1', Local: 'Marco das Três Fronteiras', Data_Inicio: dia(5, 17, 0), Data_Fim: dia(5, 23, 30), Efetivo_Solicitado: '16 policiais', ID_Coluna: 'col_1', Prazo: dia(4) }),
+    D({ Origem: 'Comando do 14º BPM', Assunto: 'Reunião de planejamento — Réveillon', Tipo_Evento: 'Reunião', Modalidades: '', Local: 'Sala de reuniões do BPM', Data_Inicio: dia(2, 15, 0), Data_Fim: dia(2, 16, 30), ID_Coluna: 'col_2' }),
+    D({ Origem: 'Detran-PR', Assunto: 'Blitz educativa de trânsito', Tipo_Evento: 'Operação Policial', Modalidades: 'etq_4', Local: 'Av. JK com Av. Paraná', Data_Inicio: dia(-3, 19, 0), Data_Fim: dia(-3, 23, 0), Efetivo_Solicitado: '12 policiais', ID_Coluna: 'col_3' }),
+    D({ Origem: 'Itaipu Binacional', Assunto: 'Visita de comitiva oficial', Tipo_Evento: 'Escolta', Modalidades: 'etq_3', Local: 'Itaipu — Centro de Recepção', Data_Inicio: dia(-6, 9, 0), Data_Fim: dia(-6, 15, 0), Efetivo_Solicitado: '8 policiais', ID_Coluna: 'col_3', Descricao: 'Escolta da comitiva do aeroporto até a usina e retorno.' }),
+    D({ Origem: 'Paróquia São João Batista', Assunto: 'Procissão de Corpus Christi', Tipo_Evento: 'Policiamento Ordinário', Modalidades: 'etq_1,etq_4', Local: 'Centro — Rua Almirante Barroso', Data_Inicio: dia(-12, 8, 0), Data_Fim: dia(-12, 12, 0), Efetivo_Solicitado: '10 policiais', ID_Coluna: 'col_3' }),
+    D({ Origem: 'Universidade Federal (UNILA)', Assunto: 'Palestra de segurança no campus', Tipo_Evento: 'Instrução', Modalidades: '', Local: 'UNILA — Auditório', Data_Inicio: dia(8, 19, 0), Data_Fim: dia(8, 21, 0), ID_Coluna: 'col_1', Prazo: dia(6) })
+  ];
+
+  const usuariosDemo = [
+    { email: 'jeferson.delogo@gmail.com', nome: 'Jeferson Delogo', perfil: 'Administrador', ativo: true, foto: '', ultimoAcesso: dia(0, 7, 42), criadoEm: dia(-30, 10, 0) },
+    { email: 'sgt.andrade@gmail.com', nome: 'Sgt. Andrade', perfil: 'Operador', ativo: true, foto: '', ultimoAcesso: dia(-1, 16, 5), criadoEm: dia(-28, 10, 0) },
+    { email: 'cb.ribeiro@gmail.com', nome: 'Cb. Ribeiro', perfil: 'Operador', ativo: true, foto: '', ultimoAcesso: dia(-2, 9, 30), criadoEm: dia(-25, 10, 0) },
+    { email: 'adjunto.cpu@gmail.com', nome: 'Adjunto CPU', perfil: 'Consultor', ativo: true, foto: '', ultimoAcesso: dia(0, 6, 15), criadoEm: dia(-20, 10, 0) },
+    { email: 'sd.martins@gmail.com', nome: 'Sd. Martins', perfil: 'Consultor', ativo: false, foto: '', ultimoAcesso: dia(-40, 8, 0), criadoEm: dia(-60, 10, 0) }
+  ];
+  let solicitacoes = [
+    { email: 'sd.oliveira@gmail.com', nome: 'Rafael Oliveira', foto: '', dataHora: dia(0, 8, 3) },
+    { email: 'cb.souza@gmail.com', nome: 'Marina Souza', foto: '', dataHora: dia(-1, 19, 40) }
+  ];
+  const auditoria = [
+    { dataHora: dia(0, 7, 50), usuario: 'jeferson.delogo@gmail.com', acao: 'Moveu demanda', resumo: '002/' + ano + ': Recebido → Em Andamento' },
+    { dataHora: dia(0, 7, 42), usuario: 'jeferson.delogo@gmail.com', acao: 'Login', resumo: 'Perfil Administrador' },
+    { dataHora: dia(-1, 16, 10), usuario: 'sgt.andrade@gmail.com', acao: 'Criou demanda', resumo: '010/' + ano + ' — Palestra de segurança no campus' },
+    { dataHora: dia(-1, 15, 2), usuario: 'sgt.andrade@gmail.com', acao: 'Editou demanda', resumo: '004/' + ano + ': Local, Efetivo' }
+  ];
+
+  let sessao = null;
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const erro = (m, c) => Object.assign(new Error(m), { code: c || 'ERRO' });
+
+  function proximos() {
+    const m = {};
+    demandas.forEach(d => { m[d.Ano] = Math.max(m[d.Ano] || 0, Number(d.Seq)); });
+    const r = {};
+    Object.keys(m).forEach(a => { r[a] = m[a] + 1; });
+    return r;
+  }
+  function adminDados() { return clone({ usuarios: usuariosDemo, solicitacoes, auditoria }); }
+  function log(acao, resumo) { auditoria.unshift({ dataHora: dia(0, new Date().getHours(), new Date().getMinutes()), usuario: sessao.email, acao, resumo }); }
+
+  const PERFIS_DEMO = {
+    Administrador: { email: 'jeferson.delogo@gmail.com', nome: 'Jeferson Delogo', perfil: 'Administrador', foto: '' },
+    Operador: { email: 'sgt.andrade@gmail.com', nome: 'Sgt. Andrade', perfil: 'Operador', foto: '' },
+    Consultor: { email: 'adjunto.cpu@gmail.com', nome: 'Adjunto CPU', perfil: 'Consultor', foto: '' }
+  };
+
+  const rotas = {
+    login(d) {
+      sessao = PERFIS_DEMO[d.perfil] || PERFIS_DEMO.Administrador;
+      return { autorizado: true, token: 'demo', usuario: sessao };
+    },
+    logout() { sessao = null; return true; },
+    bootstrap() {
+      const r = { usuario: sessao, colunas, etiquetas, tipos, versao: '6.0', hoje: dia(0) };
+      if (sessao.perfil === 'Consultor') {
+        const campos = ['ID', 'Numero_Sequencial', 'Assunto', 'Tipo_Evento', 'Modalidades', 'Local', 'Data_Inicio', 'Data_Fim', 'ID_Coluna', 'Descricao', 'Estande_Tiro'];
+        r.demandas = demandas.filter(d => d.ID_Coluna === 'col_3' && !d.Arquivado && d.Tipo_Evento !== 'Reunião')
+          .map(d => { const o = {}; campos.forEach(c => { o[c] = d[c]; }); return o; });
+      } else {
+        r.demandas = demandas;
+        r.proximos = proximos();
+        r.responsaveis = ['2º Ten. Delogo', 'Cb. Ribeiro', 'Sgt. Andrade'];
+        if (sessao.perfil === 'Administrador') r.solicitacoesPendentes = solicitacoes.length;
+      }
+      return clone(r);
+    },
+    'demanda.salvar'(d) {
+      const a = d.Data_Recebimento.slice(0, 4);
+      if (d.ID) {
+        const atual = demandas.find(x => x.ID === d.ID);
+        Object.assign(atual, d, { Estande_Tiro: d.Tipo_Evento === 'Instrução' && !!d.Estande_Tiro });
+        if (atual.Ano !== a) { const s = proximos()[a] || 1; Object.assign(atual, { Ano: a, Seq: String(s), Numero_Sequencial: String(s).padStart(3, '0') + '/' + a }); }
+        log('Editou demanda', atual.Numero_Sequencial);
+        return clone(atual);
+      }
+      const s = proximos()[a] || 1;
+      const nova = Object.assign({}, d, {
+        ID: 'demo-' + Date.now(), Ano: a, Seq: String(s), Numero_Sequencial: String(s).padStart(3, '0') + '/' + a,
+        Estande_Tiro: d.Tipo_Evento === 'Instrução' && !!d.Estande_Tiro, Arquivado: false, Excluido: false,
+        Criado_Por: sessao.email, Criado_Em: dia(0, 12, 0)
+      });
+      demandas.push(nova);
+      log('Criou demanda', nova.Numero_Sequencial + ' — ' + nova.Assunto);
+      return clone(nova);
+    },
+    'demanda.mover'(d) {
+      const x = demandas.find(y => y.ID === d.id); x.ID_Coluna = d.colunaId;
+      log('Moveu demanda', x.Numero_Sequencial);
+      return clone(x);
+    },
+    'demanda.arquivar'(d) {
+      const x = demandas.find(y => y.ID === d.id); x.Arquivado = !!d.arquivar;
+      log(d.arquivar ? 'Arquivou demanda' : 'Restaurou demanda', x.Numero_Sequencial);
+      return clone(x);
+    },
+    'admin.dados'() { return adminDados(); },
+    'usuario.salvar'(d) {
+      if (d.email === sessao.email && (d.perfil !== 'Administrador' || d.ativo === false)) throw erro('Você não pode remover o seu próprio acesso de Administrador.');
+      const u = usuariosDemo.find(x => x.email === d.email);
+      if (u) Object.assign(u, { perfil: d.perfil, ativo: d.ativo !== false });
+      else usuariosDemo.push({ email: d.email, nome: d.nome || '', perfil: d.perfil, ativo: true, foto: '', ultimoAcesso: '', criadoEm: dia(0, 12, 0) });
+      solicitacoes = solicitacoes.filter(s => s.email !== d.email);
+      log(u ? 'Alterou usuário' : 'Cadastrou usuário', d.email + ' — ' + d.perfil);
+      return adminDados();
+    },
+    'solicitacao.aprovar'(d) {
+      const s = solicitacoes.find(x => x.email === d.email);
+      return rotas['usuario.salvar']({ email: d.email, nome: s ? s.nome : '', perfil: d.perfil, ativo: true });
+    },
+    'solicitacao.recusar'(d) {
+      solicitacoes = solicitacoes.filter(s => s.email !== d.email);
+      log('Recusou acesso', d.email);
+      return adminDados();
+    }
+  };
+
+  window.P3_MOCK = {
+    async call(action, data) {
+      await espera(action === 'bootstrap' ? 450 : 220);
+      if (action !== 'login' && !sessao) throw erro('Sessão expirada.', 'SESSAO');
+      const fn = rotas[action];
+      if (!fn) throw erro('Ação não disponível na demonstração.');
+      return fn(clone(data));
+    }
+  };
+})();
