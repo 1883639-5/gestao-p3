@@ -4,10 +4,10 @@
  */
 window.P3_CONFIG = {
   // URL da implantação do Apps Script (termina em /exec)
-  API_URL: '',
+  API_URL: 'https://script.google.com/macros/s/AKfycbwyzMDeeRK0x1AeMaCOLTIt5Qqt4Ul9vhGe7jRl4sS_OkS5F1r9amATzZTwYPfhLohIIA/exec',
 
   // ID do cliente OAuth do Google Cloud (termina em .apps.googleusercontent.com)
-  GOOGLE_CLIENT_ID: '',
+  GOOGLE_CLIENT_ID: '258709200428-lljvmdivd3ekbelpogcil0ksfrm35cjc.apps.googleusercontent.com',
 
   VERSAO: '6.0'
 };
