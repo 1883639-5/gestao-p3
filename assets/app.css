@@ -1143,3 +1143,7 @@ button.doc-cat:hover { color: var(--destaque); }
 .folha-acoes .btn-instalar { grid-column: 1 / -1; }
 .btn-instalar[hidden] { display: none !important; }
 .passos-instalar { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; line-height: 1.5; }
+/* v6.5.2: anexos já salvos no formulário de edição */
+.fm-sub { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--texto-2); }
+.fm-anexos-salvos { margin-bottom: 14px; }
+.fm-anexos-salvos .anexos-lista { border: 1px solid var(--borda); border-radius: 10px; padding: 4px 8px; }

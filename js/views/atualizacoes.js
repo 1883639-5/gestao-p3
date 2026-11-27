@@ -5,7 +5,8 @@
   const COR_STATUS = { 'Aberto': 'selo-ambar', 'Em Análise': 'selo-indigo', 'Resolvido': 'selo-verde' };
 
   const VERSOES = [
-    { v: '6.5.1', data: 'Novembro/2026', itens: [
+    { v: '6.5.2', data: 'Novembro/2026', itens: [
+      'Editar demanda mostra os anexos já salvos (abrir, liberar ao Consultor, excluir) e impede anexar o mesmo arquivo duas vezes',
       'Instalar como aplicativo no celular (Android e iPhone) e no computador, com o ícone P3',
       'Kanban: minimizar ou ampliar cada cartão individualmente (canto superior direito)',
       'Kanban: esconder ou mostrar as demandas de cada coluna',

@@ -19,9 +19,11 @@
 
   function desenharAnexos(raiz, d, lista) {
     const gestor = P3.ehGestor();
-    const box = $('#det-anexos .anexos-lista', raiz);
+    const box = $('#det-anexos .anexos-lista, #fm-anexos .anexos-lista', raiz);
     if (!box) return;
-    $('#det-anexos-n', raiz).textContent = lista.length ? lista.length : '';
+    raiz._anexos = lista;
+    const n = $('#det-anexos-n, #fm-anexos-n', raiz);
+    if (n) n.textContent = lista.length ? lista.length : '';
     box.innerHTML = lista.length ? lista.map(a => `
       <div class="anexo" data-id="${esc(a.id)}">
         ${P3.iconeArq(a.mime, a.nome)}
@@ -60,7 +62,15 @@
     catch (e) { P3.falha(e); }
     desenharAnexos(raiz, d, lista);
     const area = $('#det-soltar', raiz);
-    if (area) P3.ligarSoltar(area, files => enviarAnexos(d, files.map(f => ({ file: f, visivel: false })), raiz));
+    if (area) P3.ligarSoltar(area, async files => {
+      const salvos = raiz._anexos || [], novos = [];
+      for (const f of files) {
+        if (salvos.some(x => x.nome === f.name) &&
+          !await P3.confirmar('Arquivo já anexado', `Esta demanda já tem um anexo chamado "${f.name}". Anexar outra cópia?`, 'Anexar mesmo assim')) continue;
+        novos.push(f);
+      }
+      if (novos.length) enviarAnexos(d, novos.map(f => ({ file: f, visivel: false })), raiz);
+    });
   }
 
   /** Envia arquivos um a um. itens = [{file, visivel}]. Atualiza o painel se aberto. */
@@ -502,7 +512,9 @@
         </fieldset>
         <fieldset>
           <legend>Anexos</legend>
-          ${novo ? '' : '<p class="texto-3 fm-anexos-nota">Os anexos já enviados ficam nos detalhes da demanda. Aqui você pode acrescentar novos.</p>'}
+          ${novo ? '' : `<div id="fm-anexos" class="fm-anexos-salvos"><p class="fm-sub">Já anexados <span class="texto-3" id="fm-anexos-n"></span></p>
+            <div class="anexos-lista"><div class="skeleton" style="height:44px"></div></div></div>
+            <p class="fm-sub">Adicionar novos</p>`}
           <div class="fila-anexos" id="fm-fila"></div>
           ${P3.areaSoltar('fm-soltar', 'Selecionar arquivos', true)}
         </fieldset>
@@ -530,8 +542,17 @@
       $$('[data-i]', box).forEach(c => c.onchange = () => { fila[c.dataset.i].visivel = c.checked; });
       $$('[data-tirar]', box).forEach(b => b.onclick = () => { fila.splice(Number(b.dataset.tirar), 1); desenharFila(); });
     };
+    if (!novo) {
+      P3_API.call('anexos.listar', { idDemanda: d.ID })
+        .then(lista => { contarAnexos(d, lista.length); desenharAnexos(camada.el, d, lista); })
+        .catch(e => { const b = $('#fm-anexos .anexos-lista', camada.el); if (b) b.innerHTML = `<p class="texto-3 anexos-vazio">Não foi possível carregar os anexos: ${esc(e.message)}</p>`; });
+    }
     P3.ligarSoltar($('#fm-soltar', camada.el), async files => {
+      const salvos = camada.el._anexos || [];
       for (const file of files) {
+        if (salvos.some(x => x.nome === file.name) &&
+          !await P3.confirmar('Arquivo já anexado', `Esta demanda já tem um anexo chamado "${file.name}". Anexar outra cópia?`, 'Anexar mesmo assim')) continue;
+        if (fila.some(it => it.file.name === file.name && it.file.size === file.size)) continue;
         try { await P3.lerArquivo(file); fila.push({ file, visivel: false }); sujo = true; }
         catch (e) { P3.falha(e); }
       }
