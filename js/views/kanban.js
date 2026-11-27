@@ -45,6 +45,7 @@
         <span class="num">${esc(d.Numero_Sequencial)}</span>
         <span class="cartao-tipo">${esc(d.Tipo_Evento)}</span>
         ${d.Estande_Tiro ? `<span class="selo selo-ambar" title="Estande de tiro">${ICON('alvo', 12)}</span>` : ''}
+        <span class="cartao-clipe" title="Anexos"${(P3.state.anexos || {})[d.ID] ? '' : ' hidden'}>${ICON('clipe', 12)}<b>${(P3.state.anexos || {})[d.ID] || 0}</b></span>
       </div>
       <h3>${esc(d.Assunto)}</h3>
       ${F.compacto ? '' : `

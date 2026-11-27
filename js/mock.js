@@ -98,6 +98,47 @@
     Consultor: { email: 'adjunto.cpu@gmail.com', nome: 'Adjunto CPU', perfil: 'Consultor', foto: '' }
   };
 
+
+  /* ---------- Arquivos (demonstração) ---------- */
+  function pdfDemo(titulo) {
+    const txt = String(titulo).replace(/[()\\]/g, '').normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const stream = `BT /F1 20 Tf 60 760 Td (${txt}) Tj ET BT /F1 12 Tf 60 730 Td (Arquivo de demonstracao - Sistema P3 14 BPM) Tj ET`;
+    const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+      `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+    let out = '%PDF-1.4\n'; const offs = [];
+    objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+    const x = out.length;
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+    out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+    return btoa(out);
+  }
+  const arquivos = {};
+  let arqN = 0;
+  const guardar = (nome, mime, b64) => { const id = 'arq' + (++arqN); arquivos[id] = { nome, mime, base64: b64 || pdfDemo(nome) }; return { id, tamanho: Math.round((b64 || arquivos[id].base64).length * 0.75) }; };
+  const mes = (delta) => { const d = new Date(hoje.getFullYear(), hoje.getMonth() + delta, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+  let anexos = [];
+  const novoAnexo = (idDem, nome, visivel) => { const g = guardar(nome, 'application/pdf'); anexos.push({ id: 'anx' + g.id, idDemanda: idDem, nome, mime: 'application/pdf', tamanho: g.tamanho, visivel, criadoPor: 'jeferson.delogo@pm.pr.gov.br', criadoEm: dia(-2, 10, 0), arq: g.id }); };
+  let escalas = [];
+  const novaEscala = (tipo, ref, categoria, titulo) => { const nome = `Escala_${categoria.split(' ')[0]}_${ref}.pdf`.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const g = guardar(nome, 'application/pdf'); escalas.push({ id: 'esc' + g.id, tipo, referencia: ref, categoria, titulo, nome, tamanho: g.tamanho, criadoPor: 'jeferson.delogo@pm.pr.gov.br', atualizadoEm: dia(-1, 9, 0), arq: g.id }); };
+  let documentos = [];
+  const novoDoc = (nome, categoria, data) => { const arquivo = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '_').replace(/_+$/, '') + '.pdf'; const g = guardar(arquivo, 'application/pdf'); documentos.push({ id: 'doc' + g.id, nome, categoria, arquivo, tamanho: g.tamanho, data, criadoPor: 'jeferson.delogo@pm.pr.gov.br', arq: g.id }); };
+  novaEscala('Diária', dia(-3), 'Ordinária', ''); novaEscala('Diária', dia(-1), 'Ordinária', ''); novaEscala('Diária', dia(-1), 'Extrajornada', '');
+  novaEscala('Diária', dia(0), 'Ordinária', ''); novaEscala('Diária', dia(0), 'Extrajornada', 'Corrida das Cataratas'); novaEscala('Diária', dia(0), 'Grupo tático', 'ROCAM');
+  novaEscala('Diária', dia(1), 'Ordinária', ''); novaEscala('Diária', dia(4), 'Evento específico', 'Festival de Inverno');
+  novaEscala('Mensal', mes(-1), 'Ordinária', ''); novaEscala('Mensal', mes(0), 'Ordinária', ''); novaEscala('Mensal', mes(0), 'Grupo tático', 'CHOQUE'); novaEscala('Mensal', mes(1), 'Ordinária', 'Prévia — sujeita a alterações');
+  novoDoc('Memorando 045/2026 — Uniformes de verão', 'Memorando', dia(-2)); novoDoc('Diretriz de policiamento em grandes eventos', 'Norma', dia(-20)); novoDoc('Informativo — Operação Verão 2026/2027', 'Informativo', dia(-5)); novoDoc('Modelo de relatório de operação', 'Outro', dia(-40));
+  const idDe = t => (demandas.find(d => d.Assunto.indexOf(t) === 0) || {}).ID;
+  novoAnexo(idDe('Blitz'), 'Oficio_149-2026_Detran.pdf', false); novoAnexo(idDe('Blitz'), 'Relatorio_final_blitz.pdf', true);
+  novoAnexo(idDe('Corrida'), 'Oficio_107-2026_Prefeitura.pdf', false); novoAnexo(idDe('Corrida'), 'Mapa_do_percurso.pdf', false);
+  const sem = o => { const c = Object.assign({}, o); delete c.arq; return c; };
+  const visivelCons = d => d && d.ID_Coluna === 'col_3' && !d.Arquivado && !d.Excluido && d.Tipo_Evento !== 'Reunião';
+  const listaAnexos = (idDem) => anexos.filter(a => a.idDemanda === idDem && (sessao.perfil !== 'Consultor' || a.visivel)).map(sem);
+  const exigirGestor = () => { if (sessao.perfil === 'Consultor') throw erro('Sem permissão.', 'PERMISSAO'); };
+  const CATS_ESC = ['Ordinária', 'Extrajornada', 'Grupo tático', 'Evento específico', 'Outra'];
+  const listaEsc = () => clone(escalas.map(sem).sort((a, b) => a.referencia.localeCompare(b.referencia) || CATS_ESC.indexOf(a.categoria) - CATS_ESC.indexOf(b.categoria) || String(a.titulo).localeCompare(String(b.titulo))));
+  const listaDocs = () => clone(documentos.map(sem).sort((a, b) => b.data.localeCompare(a.data)));
+
   const rotas = {
     login(d) {
       sessao = PERFIS_DEMO[d.perfil] || PERFIS_DEMO.Administrador;
@@ -105,7 +146,7 @@
     },
     logout() { sessao = null; return true; },
     bootstrap() {
-      const r = { usuario: sessao, colunas: colunas.filter(c => c.ativa !== false), etiquetas, tipos, versao: '6.0', hoje: dia(0) };
+      const r = { usuario: sessao, colunas: colunas.filter(c => c.ativa !== false), etiquetas, tipos, versao: '6.2', hoje: dia(0) };
       if (sessao.perfil === 'Consultor') {
         const campos = ['ID', 'Numero_Sequencial', 'Assunto', 'Tipo_Evento', 'Modalidades', 'Local', 'Data_Inicio', 'Data_Fim', 'ID_Coluna', 'Descricao', 'Estande_Tiro'];
         r.demandas = demandas.filter(d => d.ID_Coluna === 'col_3' && !d.Arquivado && !d.Excluido && d.Tipo_Evento !== 'Reunião')
@@ -116,6 +157,9 @@
         r.responsaveis = ['2º Ten. Delogo', 'Cb. Ribeiro', 'Sgt. Andrade'];
         if (sessao.perfil === 'Administrador') r.solicitacoesPendentes = solicitacoes.length;
       }
+      r.anexos = {};
+      r.demandas.forEach(d => { const n = anexos.filter(a => a.idDemanda === d.ID && (sessao.perfil !== 'Consultor' || a.visivel)).length; if (n) r.anexos[d.ID] = n; });
+      r.escalasHoje = listaEsc().filter(e => e.tipo === 'Diária' && e.referencia === dia(0));
       return clone(r);
     },
     'demanda.salvar'(d) {
@@ -187,6 +231,55 @@
     'colunas.reordenar'(d) {
       colunas.sort((a, b) => d.ids.indexOf(a.id) - d.ids.indexOf(b.id)).forEach((c, i) => { c.ordem = i + 1; });
       return listarCol();
+    },
+
+    'anexos.listar'(d) {
+      const dem = demandas.find(x => x.ID === d.idDemanda);
+      if (sessao.perfil === 'Consultor' && !visivelCons(dem)) throw erro('Sem permissão.', 'PERMISSAO');
+      return listaAnexos(d.idDemanda);
+    },
+    'anexo.enviar'(d) {
+      exigirGestor();
+      const g = guardar(d.nomeArquivo, d.mime, d.base64);
+      anexos.push({ id: 'anx' + g.id, idDemanda: d.idDemanda, nome: d.nomeArquivo, mime: d.mime, tamanho: g.tamanho, visivel: !!d.visivel, criadoPor: sessao.email, criadoEm: dia(0, new Date().getHours(), new Date().getMinutes()), arq: g.id });
+      log('Anexou arquivo', d.nomeArquivo);
+      return listaAnexos(d.idDemanda);
+    },
+    'anexo.alterar'(d) { exigirGestor(); const a = anexos.find(x => x.id === d.id); a.visivel = !!d.visivel; return listaAnexos(a.idDemanda); },
+    'anexo.excluir'(d) { exigirGestor(); const a = anexos.find(x => x.id === d.id); anexos = anexos.filter(x => x !== a); log('Excluiu anexo', a.nome); return listaAnexos(a.idDemanda); },
+    'escalas.listar'() { return listaEsc(); },
+    'escala.enviar'(d) {
+      exigirGestor();
+      const n = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+      const cat = CATS_ESC.includes(d.categoria) ? d.categoria : 'Ordinária';
+      let atual = d.id ? escalas.find(e => e.id === d.id) : null;
+      const tipo = atual ? atual.tipo : d.tipo, ref = atual ? atual.referencia : d.referencia;
+      if (!atual) {
+        const igual = escalas.find(e => e.tipo === tipo && e.referencia === ref && e.categoria === cat && n(e.titulo) === n(d.titulo));
+        if (igual && !d.substituir) throw erro(`Já existe a escala ${cat}${d.titulo ? ` "${d.titulo}"` : ''} para esta ${tipo === 'Mensal' ? 'competência' : 'data'}.`, 'EXISTE');
+        atual = igual;
+      }
+      const g = guardar(d.nomeArquivo, d.mime, d.base64);
+      if (atual) Object.assign(atual, { categoria: cat, titulo: d.titulo, nome: d.nomeArquivo, tamanho: g.tamanho, arq: g.id, atualizadoEm: dia(0, 12, 0) });
+      else escalas.push({ id: 'esc' + g.id, tipo, referencia: ref, categoria: cat, titulo: d.titulo, nome: d.nomeArquivo, tamanho: g.tamanho, criadoPor: sessao.email, atualizadoEm: dia(0, 12, 0), arq: g.id });
+      log(atual ? 'Substituiu escala' : 'Publicou escala', `${tipo} ${ref} · ${cat}`);
+      return listaEsc();
+    },
+    'escala.excluir'(d) { exigirGestor(); escalas = escalas.filter(e => e.id !== d.id); log('Excluiu escala', d.id); return listaEsc(); },
+    'documentos.listar'() { return listaDocs(); },
+    'documento.enviar'(d) {
+      exigirGestor();
+      const g = guardar(d.nomeArquivo, d.mime, d.base64);
+      documentos.push({ id: 'doc' + g.id, nome: d.nome, categoria: d.categoria, arquivo: d.nomeArquivo, tamanho: g.tamanho, data: dia(0), criadoPor: sessao.email, arq: g.id });
+      log('Publicou documento', d.nome);
+      return listaDocs();
+    },
+    'documento.excluir'(d) { exigirGestor(); documentos = documentos.filter(x => x.id !== d.id); return listaDocs(); },
+    'arquivo.baixar'(d) {
+      const reg = d.tipo === 'anexo' ? anexos.find(a => a.id === d.id) : d.tipo === 'escala' ? escalas.find(e => e.id === d.id) : documentos.find(x => x.id === d.id);
+      if (!reg) throw erro('Arquivo não encontrado.');
+      if (d.tipo === 'anexo' && sessao.perfil === 'Consultor' && !(reg.visivel && visivelCons(demandas.find(x => x.ID === reg.idDemanda)))) throw erro('Sem permissão para abrir este anexo.');
+      return clone(arquivos[reg.arq]);
     },
     'admin.dados'() { return adminDados(); },
     'usuario.salvar'(d) {

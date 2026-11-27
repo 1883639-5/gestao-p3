@@ -65,7 +65,14 @@
       <div class="kpi-topo"><span>${rot}</span>${ICON(ico, 16)}</div>
       <div class="kpi-valor">${val}</div><div class="kpi-nota">${nota}</div></div>`;
 
-    el.innerHTML = `
+    const eh = P3.state.escalasHoje || [];
+    const faixa = eh.length
+      ? `<div class="faixa-escala">${ICON('escalas', 18)}<span><strong>${eh.length === 1 ? 'Escala de hoje publicada' : eh.length + ' escalas de hoje publicadas'}</strong>
+          <span class="faixa-pdfs">${eh.map(e => `<button class="chip-etq" data-escala="${esc(e.id)}" title="Abrir PDF"><i style="background:currentColor"></i>${esc(P3.nomeEscala ? P3.nomeEscala(e) : e.categoria)}</button>`).join('')}</span></span>
+          <a href="#/escalas"><em>Ver escalas ${ICON('seta', 14)}</em></a></div>`
+      : `<a class="faixa-escala pendente" href="#/escalas">${ICON('escalas', 18)}<span><strong>Escala de hoje ainda não publicada</strong><span class="texto-3">Publique o PDF na tela Escalas</span></span><em>Ir para Escalas ${ICON('seta', 14)}</em></a>`;
+
+    el.innerHTML = `${faixa}
       <section class="kpis">
         ${kpi('Em aberto', abertas.length, 'demandas não concluídas', 'kanban')}
         ${kpi('Eventos hoje', deHoje.length, deHoje.length ? 'acontecendo hoje' : 'nenhum evento hoje', 'agenda', deHoje.length > 0)}
@@ -93,6 +100,7 @@
       </div>`;
 
     P3.$$('[data-abrir]', el).forEach(b => b.onclick = () => P3.abrirDemanda(b.dataset.abrir));
+    P3.$$('[data-escala]', el).forEach(b => b.onclick = () => { const e = eh.find(x => x.id === b.dataset.escala); P3.abrirArquivo('escala', e.id, e.nome); });
   };
 
   function vazio(ico, txt) {

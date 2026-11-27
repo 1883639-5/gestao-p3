@@ -9,6 +9,81 @@
     return `<div class="det-campo">${ico ? ICON(ico, 15) : ''}<div><span>${rotulo}</span><strong>${valor}</strong></div></div>`;
   }
 
+  /* ---------- Anexos ---------- */
+  function contarAnexos(d, n) {
+    P3.state.anexos = P3.state.anexos || {};
+    P3.state.anexos[d.ID] = n;
+    const c = document.querySelector(`.cartao[data-id="${CSS.escape(d.ID)}"] .cartao-clipe`);
+    if (c) { c.hidden = !n; c.lastChild.textContent = n; }
+  }
+
+  function desenharAnexos(raiz, d, lista) {
+    const gestor = P3.ehGestor();
+    const box = $('#det-anexos .anexos-lista', raiz);
+    if (!box) return;
+    $('#det-anexos-n', raiz).textContent = lista.length ? lista.length : '';
+    box.innerHTML = lista.length ? lista.map(a => `
+      <div class="anexo" data-id="${esc(a.id)}">
+        ${P3.iconeArq(a.mime, a.nome)}
+        <button class="anexo-nome" data-abrir-anexo title="Abrir em nova guia"><strong>${esc(a.nome)}</strong><span class="texto-3">${P3.tamanhoArq(a.tamanho)}${gestor ? ' · ' + esc(P3.fmtData(a.criadoEm)) : ''}</span></button>
+        ${gestor ? `<button class="anexo-vis${a.visivel ? ' ligado' : ''}" data-vis title="${a.visivel ? 'Visível para Consultores (clique para ocultar)' : 'Oculto para Consultores (clique para exibir)'}">${ICON(a.visivel ? 'olho' : 'olhoOff', 15)}<span>${a.visivel ? 'Consultor vê' : 'Só P/3'}</span></button>
+        <button class="btn-icone" data-excluir-anexo title="Excluir anexo">${ICON('lixo', 16)}</button>` : `<button class="btn-icone" data-abrir-anexo title="Abrir">${ICON('externo', 16)}</button>`}
+      </div>`).join('') : `<p class="texto-3 anexos-vazio">Nenhum anexo.${gestor ? ' Novos anexos ficam ocultos para Consultores até você liberar (ícone do olho).' : ''}</p>`;
+
+    $$('.anexo', box).forEach(el => {
+      const a = lista.find(x => x.id === el.dataset.id);
+      $$('[data-abrir-anexo]', el).forEach(b => b.onclick = () => P3.abrirArquivo('anexo', a.id, a.nome));
+      if (!gestor) return;
+      $('[data-vis]', el).onclick = async ev => {
+        ev.currentTarget.disabled = true;
+        try {
+          const nova = await P3_API.call('anexo.alterar', { id: a.id, visivel: !a.visivel });
+          P3.toast(!a.visivel ? 'Anexo liberado para Consultores.' : 'Anexo oculto para Consultores.');
+          desenharAnexos(raiz, d, nova);
+        } catch (e) { P3.falha(e); desenharAnexos(raiz, d, lista); }
+      };
+      $('[data-excluir-anexo]', el).onclick = async () => {
+        if (!await P3.confirmar('Excluir anexo?', `"${a.nome}" será removido da demanda e enviado para a lixeira do Drive.`, 'Excluir', true)) return;
+        try {
+          const nova = await P3_API.call('anexo.excluir', { id: a.id });
+          P3.toast('Anexo excluído.');
+          contarAnexos(d, nova.length);
+          desenharAnexos(raiz, d, nova);
+        } catch (e) { P3.falha(e); }
+      };
+    });
+  }
+
+  async function carregarAnexos(raiz, d) {
+    let lista = [];
+    try { lista = await P3_API.call('anexos.listar', { idDemanda: d.ID }); }
+    catch (e) { P3.falha(e); }
+    desenharAnexos(raiz, d, lista);
+    const area = $('#det-soltar', raiz);
+    if (area) P3.ligarSoltar(area, files => enviarAnexos(d, files.map(f => ({ file: f, visivel: false })), raiz));
+  }
+
+  /** Envia arquivos um a um. itens = [{file, visivel}]. Atualiza o painel se aberto. */
+  async function enviarAnexos(d, itens, raiz) {
+    const area = raiz && $('#det-soltar', raiz);
+    let ok = 0, ultima = null;
+    for (let i = 0; i < itens.length; i++) {
+      if (area) { area.classList.add('enviando'); $('b', area).textContent = `Enviando ${i + 1} de ${itens.length}…`; }
+      try {
+        const dados = await P3.lerArquivo(itens[i].file);
+        ultima = await P3_API.call('anexo.enviar', Object.assign(dados, { idDemanda: d.ID, visivel: itens[i].visivel }));
+        ok++;
+      } catch (e) { P3.falha(e); }
+    }
+    if (area) { area.classList.remove('enviando'); $('b', area).textContent = 'Adicionar anexos'; }
+    if (ultima) {
+      contarAnexos(d, ultima.length);
+      if (raiz) desenharAnexos(raiz, d, ultima);
+    }
+    if (ok) P3.toast(ok === 1 ? '1 anexo enviado.' : `${ok} anexos enviados.`);
+    return ok;
+  }
+
   /* ---------- Painel de detalhes ---------- */
   P3.abrirDemanda = function (id) {
     const d = acharDemanda(id);
@@ -62,6 +137,12 @@
 
         ${d.Descricao ? `<section class="det-secao"><h3>Descrição</h3><p class="det-texto">${esc(d.Descricao)}</p></section>` : ''}
 
+        ${gestor || (P3.state.anexos || {})[d.ID] ? `<section class="det-secao" id="det-anexos">
+          <h3>Anexos <span class="texto-3" id="det-anexos-n"></span></h3>
+          <div class="anexos-lista"><div class="skeleton" style="height:44px"></div></div>
+          ${gestor ? P3.areaSoltar('det-soltar', 'Adicionar anexos', true) : ''}
+        </section>` : ''}
+
         ${gestor ? `<p class="det-rodape texto-3">Criada por ${esc(d.Criado_Por)} em ${esc(P3.fmtDataHora(d.Criado_Em))}${d.Atualizado_Em ? `<br>Última alteração por ${esc(d.Atualizado_Por)} em ${esc(P3.fmtDataHora(d.Atualizado_Em))}` : ''}</p>` : ''}
       </div>
 
@@ -71,6 +152,7 @@
       </footer>` : ''}`;
 
     const camada = P3.abrirCamada({ tipo: 'painel', classe: 'painel-lateral', titulo: d.Assunto, html });
+    if ($('#det-anexos', camada.el)) carregarAnexos(camada.el, d);
 
     if (!gestor) return;
     $('#det-editar', camada.el).onclick = () => { camada.fechar(); P3.formDemanda(d); };
@@ -165,6 +247,12 @@
           </div>
           <label class="campo"><span>Descrição / informações complementares</span><textarea name="Descricao" rows="4">${f('Descricao')}</textarea></label>
         </fieldset>
+        <fieldset>
+          <legend>Anexos</legend>
+          ${novo ? '' : '<p class="texto-3 fm-anexos-nota">Os anexos já enviados ficam nos detalhes da demanda. Aqui você pode acrescentar novos.</p>'}
+          <div class="fila-anexos" id="fm-fila"></div>
+          ${P3.areaSoltar('fm-soltar', 'Selecionar arquivos', true)}
+        </fieldset>
         <div id="fm-erro"></div>
       </form>
       <footer class="modal-rodape">
@@ -173,12 +261,29 @@
       </footer>`;
 
     let sujo = false;
+    const fila = [];
     let salvando = false;
     const camada = P3.abrirCamada({
       classe: 'modal-grande', titulo: novo ? 'Nova demanda' : 'Editar demanda', html,
       antesDeFechar: () => salvando ? false : (!sujo || confirm('Descartar as alterações?'))
     });
     const form = $('#fm', camada.el);
+    const desenharFila = () => {
+      const box = $('#fm-fila', camada.el);
+      box.innerHTML = fila.map((it, i) => `<div class="anexo">${P3.iconeArq(it.file.type, it.file.name)}
+        <span class="anexo-nome"><strong>${esc(it.file.name)}</strong><span class="texto-3">${P3.tamanhoArq(it.file.size)}</span></span>
+        <label class="chip-check" title="Desmarcado: só a P/3 vê"><input type="checkbox" data-i="${i}"${it.visivel ? ' checked' : ''}>Exibir p/ Consultores</label>
+        <button type="button" class="btn-icone" data-tirar="${i}" title="Remover">${ICON('x', 16)}</button></div>`).join('');
+      $$('[data-i]', box).forEach(c => c.onchange = () => { fila[c.dataset.i].visivel = c.checked; });
+      $$('[data-tirar]', box).forEach(b => b.onclick = () => { fila.splice(Number(b.dataset.tirar), 1); desenharFila(); });
+    };
+    P3.ligarSoltar($('#fm-soltar', camada.el), async files => {
+      for (const file of files) {
+        try { await P3.lerArquivo(file); fila.push({ file, visivel: false }); sujo = true; }
+        catch (e) { P3.falha(e); }
+      }
+      desenharFila();
+    });
     const val = n => form.elements[n].value;
 
     function atualizarNumero() {
@@ -259,6 +364,12 @@
           P3.state.proximos = P3.state.proximos || {};
           P3.state.proximos[salvo.Ano] = Math.max(P3.state.proximos[salvo.Ano] || 1, Number(salvo.Seq) + 1);
         } else Object.assign(acharDemanda(d.ID), salvo);
+        if (fila.length) {
+          btn.innerHTML = P3.spinner() + ' Enviando anexos…';
+          const alvo = novo ? salvo : acharDemanda(d.ID);
+          const enviados = await enviarAnexos(alvo, fila.slice(), null);
+          if (enviados < fila.length) P3.toast('Alguns anexos não foram enviados. Tente de novo nos detalhes da demanda.', 'erro');
+        }
         salvando = false; sujo = false;
         camada.fechar();
         P3.toast(novo ? `Demanda ${salvo.Numero_Sequencial} cadastrada.` : `Demanda ${salvo.Numero_Sequencial} atualizada.`);
