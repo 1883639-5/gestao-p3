@@ -2,7 +2,7 @@
 (function () {
   const API = window.P3_API;
   const CFG = window.P3_CONFIG;
-  const VERSAO = '6.2';
+  const VERSAO = '6.3';
   const ASSINATURA = 'Sistema desenvolvido pela 3ª Seção do 14º BPM · Versão ' + VERSAO;
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -173,14 +173,60 @@
       </div>`;
 
     const area = $('#login-area');
-    if (API.demo) {
-      area.innerHTML = `<div class="demo-selo">Modo demonstração · dados fictícios</div>
-        <div class="login-demo">
-          ${['Administrador', 'Operador', 'Consultor'].map(p => `<button class="btn btn-bloco" data-perfil="${p}">${ICON('usuario', 16)} Entrar como ${p}</button>`).join('')}
-        </div>`;
-      $$('[data-perfil]', area).forEach(b => b.onclick = () => entrar({ perfil: b.dataset.perfil }));
-      return;
-    }
+    if (API.demo) return escolhaPerfil(area, false);
+    area.innerHTML = `<div class="carregando">${spinner()} Carregando…</div>`;
+    API.call('config.publica').then(cfg => {
+      if (cfg && cfg.modoTeste) escolhaPerfil(area, true);
+      else loginGoogle(area, escuro);
+    }).catch(() => loginGoogle(area, escuro));
+  };
+
+  /* Perfis e quem usa cada um (aparece na entrada e na Administração). */
+  P3.PERFIS = [
+    { id: 'Administrador', quem: 'Gestores do Sistema', faz: 'Tudo, inclusive usuários, colunas e auditoria', ico: 'admin' },
+    { id: 'Operador', quem: 'Auxiliares Administrativos e Supervisores', faz: 'Cadastra e gerencia demandas, escalas e documentos', ico: 'kanban' },
+    { id: 'Consultor', quem: 'Adjuntos e Coordenadores de Policiamento da Unidade (CPU)', faz: 'Consulta demandas concluídas, escalas e documentos', ico: 'concluidas' }
+  ];
+
+  /** Tela de escolha de perfil: modo demonstração (sem código) ou modo de teste (com código). */
+  function escolhaPerfil(area, comCodigo) {
+    let codigo = '';
+    try { codigo = localStorage.getItem('p3_codigo_teste') || ''; } catch (e) {}
+    let escolhido = null;
+    try { escolhido = localStorage.getItem('p3_perfil_teste'); } catch (e) {}
+    if (!P3.PERFIS.some(p => p.id === escolhido)) escolhido = 'Administrador';
+    $('.login-nota').innerHTML = comCodigo
+      ? 'Modo de teste ativado pela P/3. O login com Conta Google está desligado.<br><a href="privacidade.html" class="link">Política de privacidade</a>'
+      : 'Modo demonstração: nenhum dado real é usado.<br><a href="privacidade.html" class="link">Política de privacidade</a>';
+    area.innerHTML = `<div class="demo-selo">${comCodigo ? 'Modo de teste · escolha o perfil' : 'Modo demonstração · dados fictícios'}</div>
+      <div class="perfis-escolha" role="radiogroup" aria-label="Perfil de acesso">
+        ${P3.PERFIS.map(p => `<label class="perfil-op"><input type="radio" name="perfil" value="${p.id}"${p.id === escolhido ? ' checked' : ''}>
+          <span class="perfil-ico">${ICON(p.ico, 18)}</span>
+          <span class="perfil-txt"><strong>${p.id}</strong><span>${esc(p.quem)}</span><small>${esc(p.faz)}</small></span>
+          <span class="perfil-marca">${ICON('check', 14)}</span></label>`).join('')}
+      </div>
+      ${comCodigo ? `<label class="campo login-codigo"><span>Código de teste</span>
+        <input id="lg-codigo" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Digite o código" value="${esc(codigo)}"></label>` : ''}
+      <button class="btn btn-primario btn-bloco" id="lg-entrar">Entrar</button>`;
+    const btn = $('#lg-entrar', area);
+    const rotulo = () => { const p = $('input[name=perfil]:checked', area).value; btn.innerHTML = `${ICON('seta', 16)} Entrar como ${p}`; };
+    $$('input[name=perfil]', area).forEach(r => r.onchange = rotulo);
+    rotulo();
+    const ir = () => {
+      const perfil = $('input[name=perfil]:checked', area).value;
+      try { localStorage.setItem('p3_perfil_teste', perfil); } catch (e) {}
+      if (!comCodigo) return entrar({ perfil });
+      const cod = $('#lg-codigo', area).value.trim();
+      if (!/^\d{4,12}$/.test(cod)) { $('#lg-codigo', area).focus(); return P3.toast('Digite o código de teste (só números).', 'erro'); }
+      try { localStorage.setItem('p3_codigo_teste', cod); } catch (e) {}
+      entrar({ perfil, codigo: cod }, 'login.teste');
+    };
+    btn.onclick = ir;
+    const cod = $('#lg-codigo', area);
+    if (cod) cod.onkeydown = ev => { if (ev.key === 'Enter') ir(); };
+  }
+
+  function loginGoogle(area, escuro) {
     if (!CFG.GOOGLE_CLIENT_ID) {
       area.innerHTML = `<div class="aviso aviso-alerta">${ICON('alerta', 16)}<span>Falta preencher GOOGLE_CLIENT_ID em js/config.js.</span></div>`;
       return;
@@ -218,11 +264,11 @@
     return googlePromise;
   }
 
-  async function entrar(dados) {
+  async function entrar(dados, acao) {
     const area = $('#login-area');
     area.innerHTML = `<div class="carregando">${spinner()} Verificando acesso…</div>`;
     try {
-      const r = await API.call('login', dados);
+      const r = await API.call(acao || 'login', dados);
       if (!r.autorizado) return telaPendente(r);
       API.setToken(r.token);
       await carregarSistema();

@@ -6,11 +6,8 @@
   let colunas = null, editCol = null;
 
   const PERFIS = ['Administrador', 'Operador', 'Consultor'];
-  const DESC = {
-    Administrador: 'Tudo, inclusive usuários e configurações',
-    Operador: 'Cadastra e gerencia demandas',
-    Consultor: 'Só consulta demandas concluídas, escalas e documentos'
-  };
+  const DESC = {};
+  (P3.PERFIS || []).forEach(p => { DESC[p.id] = `${p.quem} — ${p.faz.charAt(0).toLowerCase() + p.faz.slice(1)}`; });
 
   function selectPerfil(atual, attrs) {
     return `<select ${attrs || ''}>${PERFIS.map(p => `<option${p === atual ? ' selected' : ''}>${p}</option>`).join('')}</select>`;
@@ -29,7 +26,7 @@
           <label class="campo"><span>Perfil</span>${selectPerfil('Operador', 'name="perfil"')}</label>
           <button class="btn btn-primario" type="submit">${ICON('plus', 16)} Adicionar</button>
         </div>
-        <p class="texto-3 perfis-ajuda">${PERFIS.map(p => `<b>${p}:</b> ${DESC[p]}`).join(' · ')}</p>
+        <ul class="texto-3 perfis-ajuda">${PERFIS.map(p => `<li><b>${p}:</b> ${esc(DESC[p] || '')}</li>`).join('')}</ul>
       </form>
 
       <section class="painel">

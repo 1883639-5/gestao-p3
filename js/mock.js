@@ -145,6 +145,11 @@
       return { autorizado: true, token: 'demo', usuario: sessao };
     },
     logout() { sessao = null; return true; },
+    'config.publica'() { return { modoTeste: true }; },
+    'login.teste'(d) {
+      if (d.codigo !== '1402026') throw erro('Código de teste incorreto.', 'LOGIN');
+      return rotas.login(d);
+    },
     bootstrap() {
       const r = { usuario: sessao, colunas: colunas.filter(c => c.ativa !== false), etiquetas, tipos, versao: '6.2', hoje: dia(0) };
       if (sessao.perfil === 'Consultor') {
@@ -305,7 +310,7 @@
   window.P3_MOCK = {
     async call(action, data) {
       await espera(action === 'bootstrap' ? 450 : 220);
-      if (action !== 'login' && !sessao) throw erro('Sessão expirada.', 'SESSAO');
+      if (!['login', 'login.teste', 'config.publica'].includes(action) && !sessao) throw erro('Sessão expirada.', 'SESSAO');
       const fn = rotas[action];
       if (!fn) throw erro('Ação não disponível na demonstração.');
       return fn(clone(data));
