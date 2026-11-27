@@ -165,7 +165,7 @@
           <p class="texto-2">14º Batalhão de Polícia Militar · Seção de Planejamento</p>
           <div id="login-area" class="login-area"></div>
           ${aviso ? `<div class="aviso aviso-alerta">${ICON('alerta', 16)}<span>${esc(aviso)}</span></div>` : ''}
-          <p class="texto-3 login-nota">Acesso restrito a usuários autorizados pela P/3.<br>Entre com sua Conta Google.</p>
+          <p class="texto-3 login-nota">Acesso restrito a usuários autorizados pela P/3.<br>Entre com sua Conta Google.<br><a href="privacidade.html" class="link">Política de privacidade</a></p>
         </div>
         <footer class="assinatura">${esc(ASSINATURA)}</footer>
       </div>`;
