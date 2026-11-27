@@ -5,6 +5,14 @@
   const COR_STATUS = { 'Aberto': 'selo-ambar', 'Em Análise': 'selo-indigo', 'Resolvido': 'selo-verde' };
 
   const VERSOES = [
+    { v: '6.5', data: 'Novembro/2026', itens: [
+      'Kanban: minimizar ou ampliar cada cartão individualmente (canto superior direito)',
+      'Kanban: esconder ou mostrar as demandas de cada coluna',
+      'Kanban: coluna “Sobrestado (+60 dias)” para eventos distantes, que seguem normalmente na Agenda',
+      'Kanban: arquivar de uma vez as demandas cujo evento terminou há mais de 30 dias',
+      'Página inicial do Consultor com eventos de hoje, escalas de hoje e próximos 7 dias',
+      'Documentos organizados em pastas (Memorandos Internos, P1, P3, P4, P5, SJD, POPs e outras), geridas pelo Administrador',
+      'Gerador de dados de exemplo para testar o sistema'] },
     { v: '6.4', data: 'Novembro/2026', itens: [
       'Reuniões prévias vinculadas às demandas (presencial ou online, com link clicável), visíveis só para a P/3',
       'Comentários em cada demanda, com edição, exclusão e registro no histórico',

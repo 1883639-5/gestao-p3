@@ -52,6 +52,18 @@
     D({ Origem: 'Câmara Municipal', Assunto: 'Sessão solene — cadastro duplicado', Tipo_Evento: 'Policiamento Ordinário', Modalidades: '', Local: 'Câmara Municipal', Data_Inicio: dia(4, 19, 0), Data_Fim: dia(4, 22, 0), ID_Coluna: 'col_1', Excluido: true }),
     D({ Origem: 'Universidade Federal (UNILA)', Assunto: 'Palestra de segurança no campus', Tipo_Evento: 'Instrução', Modalidades: '', Local: 'UNILA — Auditório', Data_Inicio: dia(8, 19, 0), Data_Fim: dia(8, 21, 0), ID_Coluna: 'col_1', Prazo: dia(6) })
   ];
+  // v6.5: demandas antigas (encerradas há +30 dias), distantes (+60 dias → Sobrestado) e concluídas nos próximos dias
+  [
+    { Origem: 'Secretaria de Esportes', Assunto: 'Meia Maratona de Foz', Tipo_Evento: 'Policiamento Ordinário', Modalidades: 'etq_4', Local: 'Av. Tancredo Neves', Data_Inicio: dia(-48, 6, 0), Data_Fim: dia(-48, 11, 0), ID_Coluna: 'col_3' },
+    { Origem: '5º CRPM', Assunto: 'Operação Hórus — fase 3', Tipo_Evento: 'Operação Policial', Modalidades: 'etq_2', Local: 'BR-277, km 721', Data_Inicio: dia(-62, 8, 0), Data_Fim: dia(-60, 18, 0), ID_Coluna: 'col_3' },
+    { Origem: 'Escola Estadual Bartolomeu Mitre', Assunto: 'Palestra PROERD', Tipo_Evento: 'Instrução', Modalidades: '', Local: 'Vila A', Data_Inicio: dia(-35, 14, 0), Data_Fim: dia(-35, 16, 0), ID_Coluna: 'col_2' },
+    { Origem: 'Prefeitura de Foz do Iguaçu', Assunto: 'Carnaval de Foz — Blocos de rua', Tipo_Evento: 'Policiamento Ordinário', Modalidades: 'etq_1,etq_5', Local: 'Av. Brasil', Data_Inicio: dia(78, 18, 0), Data_Fim: dia(81, 2, 0), ID_Coluna: 'col_1' },
+    { Origem: 'Itaipu Binacional', Assunto: 'Visita presidencial à usina', Tipo_Evento: 'Escolta', Modalidades: 'etq_3,etq_2', Local: 'Itaipu Binacional', Data_Inicio: dia(95, 9, 0), Data_Fim: dia(95, 17, 0), ID_Coluna: 'col_2' },
+    { Origem: 'Secretaria de Turismo', Assunto: 'Páscoa nas Cataratas', Tipo_Evento: 'Policiamento Ordinário', Modalidades: 'etq_5', Local: 'Parque Nacional do Iguaçu', Data_Inicio: dia(120, 8, 0), Data_Fim: dia(120, 18, 0), ID_Coluna: 'col_1' },
+    { Origem: 'Comando do 14º BPM', Assunto: 'Formatura alusiva ao aniversário da PMPR', Tipo_Evento: 'Policiamento Ordinário', Modalidades: '', Local: 'Pátio do 14º BPM', Data_Inicio: dia(0, 8, 0), Data_Fim: dia(0, 10, 0), ID_Coluna: 'col_3' },
+    { Origem: 'Receita Federal', Assunto: 'Apoio à fiscalização aduaneira', Tipo_Evento: 'Operação Policial', Modalidades: 'etq_2', Local: 'Ponte da Amizade', Data_Inicio: dia(2, 6, 0), Data_Fim: dia(2, 14, 0), ID_Coluna: 'col_3' },
+    { Origem: 'Prefeitura de Foz do Iguaçu', Assunto: 'Feira do Produtor — Natal', Tipo_Evento: 'Policiamento Ordinário', Modalidades: 'etq_1', Local: 'Praça da Paz', Data_Inicio: dia(6, 16, 0), Data_Fim: dia(6, 22, 0), ID_Coluna: 'col_3' }
+  ].forEach(o => demandas.push(D(o)));
 
   const usuariosDemo = [
     { email: 'jeferson.delogo@gmail.com', nome: 'Jeferson Delogo', perfil: 'Administrador', ativo: true, foto: '', ultimoAcesso: dia(0, 7, 42), criadoEm: dia(-30, 10, 0) },
@@ -122,12 +134,20 @@
   let escalas = [];
   const novaEscala = (tipo, ref, categoria, titulo) => { const nome = `Escala_${categoria.split(' ')[0]}_${ref}.pdf`.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const g = guardar(nome, 'application/pdf'); escalas.push({ id: 'esc' + g.id, tipo, referencia: ref, categoria, titulo, nome, tamanho: g.tamanho, criadoPor: 'jeferson.delogo@pm.pr.gov.br', atualizadoEm: dia(-1, 9, 0), arq: g.id }); };
   let documentos = [];
-  const novoDoc = (nome, categoria, data) => { const arquivo = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '_').replace(/_+$/, '') + '.pdf'; const g = guardar(arquivo, 'application/pdf'); documentos.push({ id: 'doc' + g.id, nome, categoria, arquivo, tamanho: g.tamanho, data, criadoPor: 'jeferson.delogo@pm.pr.gov.br', arq: g.id }); };
+  let pastas = ['Memorandos Internos', 'P4', 'SJD', 'P3', 'P1', 'P5', 'POPs', 'Outras Documentações'].map((nome, i) => ({ id: 'pasta_' + (i + 1), nome, ordem: i + 1 }));
+  let pastaN = pastas.length;
+  const pastaDe = nome => pastas.find(p => p.nome === nome).id;
+  const novoDoc = (nome, pastaNome, data) => { const arquivo = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '_').replace(/_+$/, '') + '.pdf'; const g = guardar(arquivo, 'application/pdf'); documentos.push({ id: 'doc' + g.id, nome, pasta: pastaDe(pastaNome), arquivo, tamanho: g.tamanho, data, criadoPor: 'jeferson.delogo@pm.pr.gov.br', arq: g.id }); };
   novaEscala('Diária', dia(-3), 'Ordinária', ''); novaEscala('Diária', dia(-1), 'Ordinária', ''); novaEscala('Diária', dia(-1), 'Extrajornada', '');
   novaEscala('Diária', dia(0), 'Ordinária', ''); novaEscala('Diária', dia(0), 'Extrajornada', 'Corrida das Cataratas'); novaEscala('Diária', dia(0), 'Grupo tático', 'ROCAM');
   novaEscala('Diária', dia(1), 'Ordinária', ''); novaEscala('Diária', dia(4), 'Evento específico', 'Festival de Inverno');
   novaEscala('Mensal', mes(-1), 'Ordinária', ''); novaEscala('Mensal', mes(0), 'Ordinária', ''); novaEscala('Mensal', mes(0), 'Grupo tático', 'CHOQUE'); novaEscala('Mensal', mes(1), 'Ordinária', 'Prévia — sujeita a alterações');
-  novoDoc('Memorando 045/2026 — Uniformes de verão', 'Memorando', dia(-2)); novoDoc('Diretriz de policiamento em grandes eventos', 'Norma', dia(-20)); novoDoc('Informativo — Operação Verão 2026/2027', 'Informativo', dia(-5)); novoDoc('Modelo de relatório de operação', 'Outro', dia(-40));
+  [['Memorando 045/2026 — Uniformes de verão', 'Memorandos Internos', -2], ['Memorando 041/2026 — Escala de férias', 'Memorandos Internos', -9],
+    ['Relação de viaturas disponíveis', 'P4', -6], ['Controle de armamento e munição', 'P4', -30],
+    ['Portaria — Sindicância 012/2026', 'SJD', -12], ['Diretriz de policiamento em grandes eventos', 'P3', -20], ['Plano de Operação Verão 2026/2027', 'P3', -5],
+    ['Boletim de efetivo — novembro', 'P1', -3], ['Plano de comunicação social', 'P5', -15],
+    ['POP — Abordagem a veículos', 'POPs', -45], ['POP — Escolta de presos', 'POPs', -44], ['Modelo de relatório de operação', 'Outras Documentações', -40]
+  ].forEach(([n, p, dd]) => novoDoc(n, p, dia(dd)));
   const idDe = t => (demandas.find(d => d.Assunto.indexOf(t) === 0) || {}).ID;
   novoAnexo(idDe('Blitz'), 'Oficio_149-2026_Detran.pdf', false); novoAnexo(idDe('Blitz'), 'Relatorio_final_blitz.pdf', true);
   novoAnexo(idDe('Corrida'), 'Oficio_107-2026_Prefeitura.pdf', false); novoAnexo(idDe('Corrida'), 'Mapa_do_percurso.pdf', false);
@@ -137,7 +157,11 @@
   const exigirGestor = () => { if (sessao.perfil === 'Consultor') throw erro('Sem permissão.', 'PERMISSAO'); };
   const CATS_ESC = ['Ordinária', 'Extrajornada', 'Grupo tático', 'Evento específico', 'Outra'];
   const listaEsc = () => clone(escalas.map(sem).sort((a, b) => a.referencia.localeCompare(b.referencia) || CATS_ESC.indexOf(a.categoria) - CATS_ESC.indexOf(b.categoria) || String(a.titulo).localeCompare(String(b.titulo))));
-  const listaDocs = () => clone(documentos.map(sem).sort((a, b) => b.data.localeCompare(a.data)));
+  const listaDocs = () => {
+    const docs = documentos.map(sem).sort((a, b) => b.data.localeCompare(a.data));
+    return clone({ pastas: pastas.slice().sort((a, b) => a.ordem - b.ordem).map(p => ({ ...p, qtd: docs.filter(d => d.pasta === p.id).length })), documentos: docs });
+  };
+  const exigirAdmin = () => { if (sessao.perfil !== 'Administrador') throw erro('Apenas o Administrador pode gerenciar pastas.', 'SEM_PERMISSAO'); };
 
   /* ---------- Fase 4 (demonstração) ---------- */
   let reunioes = [
@@ -225,6 +249,14 @@
       log(d.arquivar ? 'Arquivou demanda' : 'Restaurou demanda', x.Numero_Sequencial);
       return clone(x);
     },
+    'demandas.arquivarLote'(d) {
+      exigirGestor();
+      const limite = dia(-30);
+      const feitas = demandas.filter(x => (d.ids || []).includes(x.ID) && !x.Arquivado && !x.Excluido && String(x.Data_Fim || x.Data_Inicio).slice(0, 10) < limite);
+      feitas.forEach(x => { x.Arquivado = true; hist(x.ID, 'Arquivou demanda', x.Numero_Sequencial + ' (arquivamento em lote)'); });
+      log('Arquivou demandas em lote', feitas.length + ' demanda(s)');
+      return clone(feitas);
+    },
     'demanda.excluir'(d) {
       const x = demandas.find(y => y.ID === d.id); x.Excluido = !!d.excluir;
       log(d.excluir ? 'Excluiu demanda' : 'Restaurou demanda excluída', x.Numero_Sequencial);
@@ -304,11 +336,30 @@
     'documento.enviar'(d) {
       exigirGestor();
       const g = guardar(d.nomeArquivo, d.mime, d.base64);
-      documentos.push({ id: 'doc' + g.id, nome: d.nome, categoria: d.categoria, arquivo: d.nomeArquivo, tamanho: g.tamanho, data: dia(0), criadoPor: sessao.email, arq: g.id });
+      if (!pastas.some(p => p.id === d.idPasta)) throw erro('Pasta não encontrada. Atualize a página.');
+      documentos.push({ id: 'doc' + g.id, nome: d.nome, pasta: d.idPasta, arquivo: d.nomeArquivo, tamanho: g.tamanho, data: dia(0), criadoPor: sessao.email, arq: g.id });
       log('Publicou documento', d.nome);
       return listaDocs();
     },
     'documento.excluir'(d) { exigirGestor(); documentos = documentos.filter(x => x.id !== d.id); return listaDocs(); },
+    'pasta.salvar'(d) {
+      exigirAdmin();
+      const nome = String(d.nome || '').trim().replace(/[\\/:*?"<>|]/g, '-');
+      if (!nome) throw erro('Informe o nome da pasta.');
+      if (pastas.some(p => p.id !== d.id && p.nome.toLowerCase() === nome.toLowerCase())) throw erro('Já existe uma pasta com esse nome.');
+      if (d.id) { const p = pastas.find(x => x.id === d.id); log('Renomeou pasta de documentos', p.nome + ' → ' + nome); p.nome = nome; }
+      else { pastas.push({ id: 'pasta_' + (++pastaN), nome, ordem: Math.max(0, ...pastas.map(p => p.ordem)) + 1 }); log('Criou pasta de documentos', nome); }
+      return listaDocs();
+    },
+    'pasta.excluir'(d) {
+      exigirAdmin();
+      const p = pastas.find(x => x.id === d.id), qtd = documentos.filter(x => x.pasta === d.id).length;
+      if (qtd) throw erro(`A pasta "${p.nome}" tem ${qtd} documento(s). Exclua os documentos antes.`);
+      if (pastas.length <= 1) throw erro('Mantenha pelo menos uma pasta.');
+      pastas = pastas.filter(x => x.id !== d.id); log('Excluiu pasta de documentos', p.nome);
+      return listaDocs();
+    },
+    'pastas.reordenar'(d) { exigirAdmin(); pastas.forEach(p => { const i = d.ids.indexOf(p.id); p.ordem = i === -1 ? d.ids.length + 1 : i + 1; }); return listaDocs(); },
     'arquivo.baixar'(d) {
       const reg = d.tipo === 'anexo' ? anexos.find(a => a.id === d.id) : d.tipo === 'escala' ? escalas.find(e => e.id === d.id) : documentos.find(x => x.id === d.id);
       if (!reg) throw erro('Arquivo não encontrado.');

@@ -2,7 +2,7 @@
 (function () {
   const API = window.P3_API;
   const CFG = window.P3_CONFIG;
-  const VERSAO = '6.4';
+  const VERSAO = '6.5';
   const ASSINATURA = 'Sistema desenvolvido pela 3ª Seção do 14º BPM · Versão ' + VERSAO;
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -135,7 +135,7 @@
   const GEST = ['Administrador', 'Operador'];
   P3.NAV = [
     { id: 'hoje', rotulo: 'Hoje', icone: 'hoje', perfis: GEST, grupo: 'Operacional' },
-    { id: 'concluidas', rotulo: 'Concluídas', icone: 'concluidas', perfis: ['Consultor'], grupo: 'Operacional' },
+    { id: 'inicio', rotulo: 'Início', icone: 'hoje', perfis: ['Consultor'], grupo: 'Operacional' },
     { id: 'kanban', rotulo: 'Kanban', icone: 'kanban', perfis: GEST, grupo: 'Operacional' },
     { id: 'agenda', rotulo: 'Agenda', icone: 'agenda', perfis: TODOS, grupo: 'Operacional' },
     { id: 'numeracao', rotulo: 'Numeração', icone: 'numeracao', perfis: GEST, grupo: 'Operacional' },
@@ -147,7 +147,7 @@
     { id: 'atualizacoes', rotulo: 'Atualizações', icone: 'atualizacoes', perfis: TODOS, grupo: 'Sistema' }
   ];
   P3.navPermitida = () => P3.NAV.filter(n => n.perfis.includes(P3.state.usuario.perfil));
-  P3.inicio = () => (P3.ehGestor() ? 'hoje' : 'concluidas');
+  P3.inicio = () => (P3.ehGestor() ? 'hoje' : 'inicio');
   P3.ir = id => { location.hash = '#/' + id; };
 
   function rotaAtual() {
@@ -186,7 +186,7 @@
   P3.PERFIS = [
     { id: 'Administrador', quem: 'Gestores do Sistema', faz: 'Tudo, inclusive usuários, colunas e auditoria', ico: 'admin' },
     { id: 'Operador', quem: 'Auxiliares Administrativos e Supervisores', faz: 'Cadastra e gerencia demandas, escalas e documentos', ico: 'kanban' },
-    { id: 'Consultor', quem: 'Adjuntos e Coordenadores de Policiamento da Unidade (CPU)', faz: 'Consulta demandas concluídas, escalas e documentos', ico: 'concluidas' }
+    { id: 'Consultor', quem: 'Adjuntos e Coordenadores de Policiamento da Unidade (CPU)', faz: 'Consulta eventos do dia, próximos 7 dias, escalas e documentos', ico: 'concluidas' }
   ];
 
   /** Tela de escolha de perfil: modo demonstração (sem código) ou modo de teste (com código). */
@@ -346,7 +346,7 @@
 
     const barra = gestor
       ? ['hoje', 'kanban', '+', 'agenda', 'mais']
-      : ['concluidas', 'agenda', 'escalas', 'mais'];
+      : ['inicio', 'agenda', 'escalas', 'mais'];
 
     $('#root').innerHTML = `
       <div class="app">

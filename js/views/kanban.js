@@ -4,6 +4,20 @@
 
   const F = P3.filtrosKanban = { busca: '', tipo: '', etiquetas: [], ordem: 'padrao', arquivados: false, compacto: false };
 
+  const SOBRESTADO = '__sobrestado', DIAS_SOBRESTADO = 60, DIAS_ARQUIVAR = 30;
+  const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem(k)) || padrao; } catch (e) { return padrao; } };
+  const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento: só nesta sessão */ } };
+  let tamCartao = ler('p3_kb_cartoes', {});          // {idDemanda: 'min' | 'max'} — sobrepõe o padrão global
+  let colOcultas = ler('p3_kb_col_ocultas', []);     // ids das colunas com as demandas escondidas
+
+  const diaMais = n => { const d = new Date(); d.setDate(d.getDate() + n); return P3.ymd(d); };
+  /** Sobrestado: ainda não concluída e o evento começa daqui a mais de 60 dias. */
+  const sobrestada = d => !d.Arquivado && !P3.concluida(d) && String(d.Data_Inicio).slice(0, 10) > diaMais(DIAS_SOBRESTADO);
+  /** Encerrada há mais de 30 dias e ainda não arquivada. */
+  P3.encerradasAntigas = () => (P3.state.demandas || []).filter(d => !d.Arquivado && !d.Excluido && d.Data_Inicio &&
+    String(d.Data_Fim || d.Data_Inicio).slice(0, 10) < diaMais(-DIAS_ARQUIVAR));
+  const compacto = d => tamCartao[d.ID] ? tamCartao[d.ID] === 'min' : F.compacto;
+
   const ORDENS = {
     padrao: ['Padrão (numeração)', (a, b) => (Number(a.Ano) - Number(b.Ano)) || (Number(a.Seq) - Number(b.Seq))],
     inicio_asc: ['Início mais próximo', (a, b) => String(a.Data_Inicio).localeCompare(String(b.Data_Inicio))],
@@ -38,9 +52,11 @@
     return `<span class="selo ${cls}">${ICON('bandeira', 12)} ${txt}</span>`;
   }
 
-  function cartao(d) {
+  function cartao(d, noSobrestado) {
     const etqs = P3.etiquetasDe(d);
-    return `<article class="cartao${F.compacto ? ' compacto' : ''}${d.Arquivado ? ' arquivado' : ''}" data-id="${esc(d.ID)}" tabindex="0">
+    const min = compacto(d);
+    const col = P3.coluna(d.ID_Coluna) || {};
+    return `<article class="cartao${min ? ' compacto' : ''}${d.Arquivado ? ' arquivado' : ''}${noSobrestado ? ' fixo' : ''}" data-id="${esc(d.ID)}" tabindex="0">
       <div class="cartao-topo">
         <span class="num">${esc(d.Numero_Sequencial)}</span>
         <span class="cartao-tipo">${esc(d.Tipo_Evento)}</span>
@@ -48,9 +64,11 @@
         <span class="cartao-clipe" title="Anexos"${(P3.state.anexos || {})[d.ID] ? '' : ' hidden'}>${ICON('clipe', 12)}<b>${(P3.state.anexos || {})[d.ID] || 0}</b></span>
         <span class="cartao-clipe cartao-com" title="Comentários"${(P3.state.comentarios || {})[d.ID] ? '' : ' hidden'}>${ICON('comentario', 12)}<b>${(P3.state.comentarios || {})[d.ID] || 0}</b></span>
         ${(P3.state.reunioes || []).some(r => r.idDemanda === d.ID && r.dataHora >= P3.hojeYmd()) ? `<span class="selo selo-indigo" title="Reunião prévia agendada">${ICON('reuniao', 12)}</span>` : ''}
+        <button class="cartao-tam" data-tam title="${min ? 'Ampliar este cartão' : 'Minimizar este cartão'}" aria-label="${min ? 'Ampliar' : 'Minimizar'}">${ICON(min ? 'expandir' : 'minimizar', 14)}</button>
       </div>
       <h3>${esc(d.Assunto)}</h3>
-      ${F.compacto ? '' : `
+      ${noSobrestado ? `<div class="cartao-sob"><span class="status-ponto" style="--c:${esc(col.cor || '#999')}"></span>${esc(col.nome || '')}<span class="texto-3">· em ${P3.diasAte(d.Data_Inicio)} dias</span></div>` : ''}
+      ${min ? '' : `
       <div class="cartao-meta">
         <span>${ICON('relogio', 14)} ${esc(P3.fmtPeriodo(d.Data_Inicio, d.Data_Fim))}</span>
         ${d.Local ? `<span>${ICON('local', 14)} ${esc(d.Local)}</span>` : ''}
@@ -67,32 +85,61 @@
     return (F.tipo ? 1 : 0) + F.etiquetas.length + (F.arquivados ? 1 : 0);
   }
 
+  function colunaHtml(c, itens, extra) {
+    const oculta = colOcultas.includes(c.id);
+    return `<section class="coluna${oculta ? ' oculta' : ''}${extra ? ' ' + extra : ''}" data-col="${esc(c.id)}">
+        <header class="coluna-cab">
+          <i style="background:${esc(c.cor)}"></i><h2>${esc(c.nome)}</h2><span class="contagem">${itens.length}</span>
+          <button class="btn-icone coluna-olho" data-ocultar title="${oculta ? 'Mostrar as demandas desta coluna' : 'Esconder as demandas desta coluna'}">${ICON(oculta ? 'olhoOff' : 'olho', 16)}</button>
+        </header>
+        ${c.nota && !oculta ? `<p class="coluna-nota">${c.nota}</p>` : ''}
+        <div class="coluna-corpo" data-coluna="${esc(c.id)}"${oculta ? ' hidden' : ''}>
+          ${itens.map(d => cartao(d, c.id === SOBRESTADO)).join('')}
+          <div class="coluna-vazia"${itens.length ? ' hidden' : ''}>${c.id === SOBRESTADO ? 'Nenhuma demanda para daqui a mais de 60 dias' : F.arquivados ? 'Nenhuma arquivada' : 'Arraste demandas para cá'}</div>
+        </div>
+      </section>`;
+  }
+
   function desenharQuadro(el) {
     const lista = filtradas();
     const quadro = $('.quadro', el);
-    quadro.innerHTML = P3.state.colunas.map(c => {
-      const itens = lista.filter(d => d.ID_Coluna === c.id);
-      return `<section class="coluna">
-        <header class="coluna-cab"><i style="background:${esc(c.cor)}"></i><h2>${esc(c.nome)}</h2><span class="contagem">${itens.length}</span></header>
-        <div class="coluna-corpo" data-coluna="${esc(c.id)}">
-          ${itens.map(cartao).join('')}
-          <div class="coluna-vazia"${itens.length ? ' hidden' : ''}>${F.arquivados ? 'Nenhuma arquivada' : 'Arraste demandas para cá'}</div>
-        </div>
-      </section>`;
-    }).join('');
+    const sob = F.arquivados ? [] : lista.filter(sobrestada);
+    const normais = lista.filter(d => !sob.includes(d));
+    quadro.innerHTML = P3.state.colunas.map(c => colunaHtml(c, normais.filter(d => d.ID_Coluna === c.id))).join('') +
+      (F.arquivados ? '' : colunaHtml({ id: SOBRESTADO, nome: 'Sobrestado (+60 dias)', cor: '#71717a',
+        nota: 'Eventos daqui a mais de 60 dias. Voltam sozinhos para a coluna de origem quando faltarem 60 dias. Aparecem normalmente na Agenda.' }, sob, 'coluna-sobrestado'));
 
     $('#kb-total').textContent = `${lista.length} ${lista.length === 1 ? 'demanda' : 'demandas'}${F.arquivados ? ' arquivadas' : ''}`;
     const n = contagemFiltros();
     const b = $('#kb-filtros-n'); b.hidden = !n; b.textContent = n;
+    const velhas = P3.encerradasAntigas().length;
+    const bv = $('#kb-arq-velhas');
+    bv.hidden = !velhas || F.arquivados;
+    $('b', bv).textContent = velhas;
 
     $$('.cartao', quadro).forEach(c => {
-      c.onclick = () => P3.abrirDemanda(c.dataset.id);
-      c.onkeydown = ev => { if (ev.key === 'Enter') P3.abrirDemanda(c.dataset.id); };
+      c.onclick = ev => { if (ev.target.closest('[data-tam]')) return; P3.abrirDemanda(c.dataset.id); };
+      c.onkeydown = ev => { if (ev.key === 'Enter' && ev.target === c) P3.abrirDemanda(c.dataset.id); };
+      $('[data-tam]', c).onclick = ev => {
+        ev.stopPropagation();
+        const d = P3.state.demandas.find(x => x.ID === c.dataset.id);
+        const novo = compacto(d) ? 'max' : 'min';
+        if ((novo === 'min') === F.compacto) delete tamCartao[d.ID]; else tamCartao[d.ID] = novo;
+        gravar('p3_kb_cartoes', tamCartao);
+        c.outerHTML = cartao(d, !!c.closest('.coluna-sobrestado'));
+        desenharQuadro(el);
+      };
+    });
+    $$('[data-ocultar]', quadro).forEach(btn => btn.onclick = () => {
+      const id = btn.closest('.coluna').dataset.col;
+      colOcultas = colOcultas.includes(id) ? colOcultas.filter(x => x !== id) : colOcultas.concat(id);
+      gravar('p3_kb_col_ocultas', colOcultas);
+      desenharQuadro(el);
     });
 
     if (window.Sortable && !F.arquivados) {
-      $$('.coluna-corpo', quadro).forEach(corpo => Sortable.create(corpo, {
-        group: 'kanban', sort: false, animation: 160, draggable: '.cartao',
+      $$('.coluna:not(.coluna-sobrestado) .coluna-corpo', quadro).forEach(corpo => Sortable.create(corpo, {
+        group: 'kanban', sort: false, animation: 160, draggable: '.cartao', filter: '[data-tam]', preventOnFilter: false,
         delay: 180, delayOnTouchOnly: true, ghostClass: 'cartao-fantasma', chosenClass: 'cartao-escolhido',
         onEnd: ev => {
           if (ev.from === ev.to) return;
@@ -100,6 +147,51 @@
         }
       }));
     }
+  }
+
+  /** Arquivar de uma vez as demandas cujo evento terminou há mais de 30 dias. */
+  function arquivarAntigas(el) {
+    const lista = P3.encerradasAntigas().sort((a, b) => String(a.Data_Fim).localeCompare(String(b.Data_Fim)));
+    let enviando = false;
+    const c = P3.abrirCamada({
+      classe: 'modal-medio', titulo: 'Arquivar demandas encerradas', antesDeFechar: () => !enviando,
+      html: `<header class="modal-cab"><div><h2 class="modal-titulo">Arquivar encerradas</h2>
+          <span class="num-previsto">Eventos que terminaram há mais de ${DIAS_ARQUIVAR} dias</span></div>
+          <button type="button" class="btn-icone" data-fechar title="Fechar">${ICON('x', 20)}</button></header>
+        <div class="modal-corpo">
+          <label class="check arq-todas"><input type="checkbox" id="arq-todas" checked> <b>Selecionar todas (${lista.length})</b></label>
+          <div class="arq-lista">${lista.map(d => {
+            const col = P3.coluna(d.ID_Coluna) || {};
+            return `<label class="arq-item"><input type="checkbox" value="${esc(d.ID)}" checked>
+              <span class="num">${esc(d.Numero_Sequencial)}</span>
+              <span class="arq-item-corpo"><strong>${esc(d.Assunto)}</strong><span class="texto-3">Terminou em ${esc(P3.fmtData(String(d.Data_Fim || d.Data_Inicio).slice(0, 10)))}</span></span>
+              <span class="arq-col${col.conclusao ? '' : ' aberta'}" title="${col.conclusao ? '' : 'Ainda não está na coluna de conclusão'}"><span class="status-ponto" style="--c:${esc(col.cor || '#999')}"></span>${esc(col.nome || '')}</span></label>`;
+          }).join('')}</div>
+          <p class="texto-3 nota-icone">${ICON('arquivo', 14)} Arquivadas saem do Kanban e da Agenda, mas continuam nos Relatórios (opção "incluir arquivadas"), na Numeração e podem ser restauradas.</p>
+        </div>
+        <footer class="modal-rodape"><button type="button" class="btn" data-fechar>Cancelar</button>
+          <button class="btn btn-primario" id="arq-ok">${ICON('arquivo', 16)} Arquivar <span id="arq-n">${lista.length}</span></button></footer>`
+    });
+    const raiz = c.el;
+    const marcadas = () => $$('.arq-item input:checked', raiz).map(i => i.value);
+    const atualizar = () => { const n = marcadas().length; $('#arq-n', raiz).textContent = n; $('#arq-ok', raiz).disabled = !n; $('#arq-todas', raiz).checked = n === lista.length; };
+    $$('.arq-item input', raiz).forEach(i => i.onchange = atualizar);
+    $('#arq-todas', raiz).onchange = ev => { $$('.arq-item input', raiz).forEach(i => { i.checked = ev.target.checked; }); atualizar(); };
+    $('#arq-ok', raiz).onclick = async () => {
+      const ids = marcadas();
+      const btn = $('#arq-ok', raiz);
+      enviando = true; btn.disabled = true; btn.innerHTML = P3.spinner() + ' Arquivando…';
+      try {
+        const feitas = await P3_API.call('demandas.arquivarLote', { ids });
+        feitas.forEach(f => Object.assign(P3.state.demandas.find(d => d.ID === f.ID) || {}, f));
+        enviando = false; c.fechar();
+        P3.toast(feitas.length === 1 ? '1 demanda arquivada.' : `${feitas.length} demandas arquivadas.`);
+        desenharQuadro(el);
+      } catch (e) {
+        enviando = false; btn.disabled = false; btn.innerHTML = ICON('arquivo', 16) + ' Arquivar';
+        P3.falha(e);
+      }
+    };
   }
 
   async function mover(id, colunaId, el) {
@@ -160,15 +252,17 @@
         <select id="kb-ordem" class="select-compacto" title="Ordenar">
           ${Object.keys(ORDENS).map(k => `<option value="${k}"${F.ordem === k ? ' selected' : ''}>${ORDENS[k][0]}</option>`).join('')}
         </select>
-        <button class="btn-icone" id="kb-compacto" title="${F.compacto ? 'Expandir cartões' : 'Minimizar cartões'}">${ICON(F.compacto ? 'expandir' : 'minimizar', 18)}</button>
+        <button class="btn-icone" id="kb-compacto" title="${F.compacto ? 'Ampliar todos os cartões' : 'Minimizar todos os cartões'}">${ICON(F.compacto ? 'expandir' : 'minimizar', 18)}</button>
         <span class="texto-3 kb-total" id="kb-total"></span>
+        <button class="btn" id="kb-arq-velhas" hidden title="Arquivar demandas cujo evento terminou há mais de 30 dias">${ICON('arquivo', 16)} Arquivar encerradas <b class="badge badge-neutro"></b></button>
       </div>
       <div class="quadro"></div>`;
 
     let t;
     $('#kb-busca').oninput = ev => { clearTimeout(t); t = setTimeout(() => { F.busca = ev.target.value; desenharQuadro(el); }, 150); };
     $('#kb-ordem').onchange = ev => { F.ordem = ev.target.value; desenharQuadro(el); };
-    $('#kb-compacto').onclick = () => { F.compacto = !F.compacto; P3.views.kanban(el); };
+    $('#kb-compacto').onclick = () => { F.compacto = !F.compacto; tamCartao = {}; gravar('p3_kb_cartoes', tamCartao); P3.views.kanban(el); };
+    $('#kb-arq-velhas').onclick = () => arquivarAntigas(el);
     $('#kb-filtros').onclick = ev => { ev.stopPropagation(); abrirFiltros(ev.currentTarget, el); };
     desenharQuadro(el);
   };
