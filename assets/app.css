@@ -1138,3 +1138,8 @@ button.doc-cat:hover { color: var(--destaque); }
   #kb-arq-velhas { order: 9; }
   .cartao-tam { width: 30px; height: 30px; }
 }
+/* v6.5.1: instalar aplicativo */
+.sidebar-rodape .btn-instalar { width: 100%; margin-top: 8px; justify-content: center; }
+.folha-acoes .btn-instalar { grid-column: 1 / -1; }
+.btn-instalar[hidden] { display: none !important; }
+.passos-instalar { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; line-height: 1.5; }

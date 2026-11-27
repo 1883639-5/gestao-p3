@@ -2,7 +2,7 @@
 (function () {
   const API = window.P3_API;
   const CFG = window.P3_CONFIG;
-  const VERSAO = '6.5';
+  const VERSAO = '6.5.1';
   const ASSINATURA = 'Sistema desenvolvido pela 3ª Seção do 14º BPM · Versão ' + VERSAO;
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -362,6 +362,7 @@
               <button class="btn-icone" onclick="P3.alternarTema()" title="Alternar tema" data-tema-ico>${ICON(escuro ? 'sol' : 'lua', 18)}</button>
               <button class="btn-icone" onclick="P3.sair()" title="Sair">${ICON('sair', 18)}</button>
             </div>
+            <button class="btn btn-instalar" data-instalar onclick="P3.instalarApp()"${P3.podeInstalar() ? '' : ' hidden'}>${ICON('download', 16)} Instalar aplicativo</button>
           </div>
         </aside>
 
@@ -400,6 +401,33 @@
   }
   P3.atualizarBadges = atualizarBadges;
 
+  /* ---------- Instalar como aplicativo ---------- */
+  let pedidoInstalar = null;
+  const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); pedidoInstalar = ev; $$('[data-instalar]').forEach(b => { b.hidden = false; }); });
+  window.addEventListener('appinstalled', () => { pedidoInstalar = null; $$('[data-instalar]').forEach(b => { b.hidden = true; }); P3.toast('Aplicativo instalado.'); });
+  P3.podeInstalar = () => !instalado() && (!!pedidoInstalar || ehIOS());
+  P3.instalarApp = async function () {
+    if (pedidoInstalar) {
+      pedidoInstalar.prompt();
+      try { await pedidoInstalar.userChoice; } catch (e) { /* cancelado */ }
+      pedidoInstalar = null; $$('[data-instalar]').forEach(b => { b.hidden = true; });
+      return;
+    }
+    P3.abrirCamada({
+      classe: 'modal-medio', titulo: 'Instalar no iPhone',
+      html: `<header class="modal-cab"><h2 class="modal-titulo">Instalar no iPhone / iPad</h2>
+          <button type="button" class="btn-icone" data-fechar title="Fechar">${ICON('x', 20)}</button></header>
+        <div class="modal-corpo"><ol class="passos-instalar">
+          <li>Abra este site no <b>Safari</b> (no Chrome do iPhone também funciona pelo menu <b>Compartilhar</b>).</li>
+          <li>Toque em <b>Compartilhar</b> (quadrado com a seta para cima).</li>
+          <li>Role e toque em <b>Adicionar à Tela de Início</b>.</li>
+          <li>Confirme em <b>Adicionar</b>. O ícone P3 aparece na tela inicial.</li></ol></div>
+        <footer class="modal-rodape"><button type="button" class="btn btn-primario" data-fechar>Entendi</button></footer>`
+    });
+  };
+
   P3.abrirMais = function () {
     const u = P3.state.usuario;
     const escuro = P3.tema() === 'dark';
@@ -412,6 +440,7 @@
           <button class="btn" onclick="P3.recarregar()">${ICON('atualizar', 16)} Atualizar</button>
           <button class="btn" onclick="P3.alternarTema()"><span data-tema-ico>${ICON(escuro ? 'sol' : 'lua', 16)}</span> Tema</button>
           <button class="btn" onclick="P3.sair()">${ICON('sair', 16)} Sair</button>
+          <button class="btn btn-primario btn-instalar" data-instalar onclick="P3.instalarApp()"${P3.podeInstalar() ? '' : ' hidden'}>${ICON('download', 16)} Instalar aplicativo</button>
         </div>
         <footer class="assinatura">${esc(ASSINATURA)}</footer>`
     });
