@@ -146,7 +146,7 @@
             <label class="campo campo-largo"><span>Local</span><input name="Local" value="${f('Local')}"></label>
           </div>
           <div class="campo"><span>Etiquetas (modalidades)</span>
-            <div class="chips-escolha">${P3.state.etiquetas.map(e => `
+            <div class="chips-escolha">${P3.state.etiquetas.filter(e => e.ativa !== false || selecionadas.includes(e.id)).map(e => `
               <label class="chip-check"><input type="checkbox" name="etq" value="${esc(e.id)}"${selecionadas.includes(e.id) ? ' checked' : ''}><i style="background:${esc(e.cor)}"></i>${esc(e.nome)}</label>`).join('')}</div>
           </div>
           <div id="fm-estande" hidden>

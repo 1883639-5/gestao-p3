@@ -1,0 +1,109 @@
+/* Etiquetas (modalidades): criar, renomear, mudar cor, ativar/desativar, excluir se não usada. */
+(function () {
+  const { esc, $, $$ } = P3;
+  const PALETA = ['#2563eb', '#0891b2', '#059669', '#65a30d', '#d97706', '#dc2626', '#db2777', '#7c3aed', '#4f46e5', '#475569'];
+  let lista = null, editando = null;
+
+  function paleta(nome, atual) {
+    const custom = !PALETA.includes(atual);
+    return `<div class="paleta">${PALETA.map(c => `<label class="paleta-cor" style="--c:${c}" title="${c}"><input type="radio" name="${nome}" value="${c}"${c === atual ? ' checked' : ''}><span></span></label>`).join('')}
+      <label class="paleta-cor paleta-livre" title="Outra cor"><input type="color" value="${custom ? atual : '#64748b'}" data-livre="${nome}"><input type="radio" name="${nome}" value="${custom ? atual : '#64748b'}"${custom ? ' checked' : ''} data-livre-radio><span>${ICON('plus', 12)}</span></label></div>`;
+  }
+  function ligarPaleta(raiz) {
+    $$('[data-livre]', raiz).forEach(inp => {
+      const radio = inp.parentNode.querySelector('[data-livre-radio]');
+      inp.oninput = () => { radio.value = inp.value; radio.checked = true; inp.parentNode.style.setProperty('--c', inp.value); };
+      if (radio.checked) inp.parentNode.style.setProperty('--c', inp.value);
+    });
+  }
+  const corDe = (form, nome) => { const r = form.querySelector(`input[name="${nome}"]:checked`); return r ? r.value : PALETA[0]; };
+
+  function linha(e) {
+    if (editando === e.id) {
+      return `<form class="etq-linha editando" data-id="${esc(e.id)}">
+        <input class="etq-nome-inp" name="nome" value="${esc(e.nome)}" maxlength="40" required autofocus>
+        ${paleta('cor_' + e.id, e.cor)}
+        <div class="etq-acoes"><button type="button" class="btn btn-pequeno" data-cancelar>Cancelar</button><button class="btn btn-primario btn-pequeno">Salvar</button></div>
+      </form>`;
+    }
+    return `<div class="etq-linha${e.ativa ? '' : ' inativo'}" data-id="${esc(e.id)}">
+      <span class="etq-amostra" style="background:${esc(e.cor)}"></span>
+      <span class="etq-nome"><strong>${esc(e.nome)}</strong><span class="texto-3">${e.usos ? `${e.usos} ${e.usos === 1 ? 'demanda' : 'demandas'}` : 'Sem uso'}</span></span>
+      <label class="interruptor" title="Inativa não aparece para novas demandas nem nos filtros"><input type="checkbox" data-ativa${e.ativa ? ' checked' : ''}><span></span><em>${e.ativa ? 'Ativa' : 'Inativa'}</em></label>
+      <button class="btn-icone" data-editar title="Editar">${ICON('lapis', 16)}</button>
+      <button class="btn-icone" data-excluir title="${e.usos ? 'Em uso: desative em vez de excluir' : 'Excluir'}"${e.usos ? ' disabled' : ''}>${ICON('lixo', 16)}</button>
+    </div>`;
+  }
+
+  function desenhar(el) {
+    const ativas = lista.filter(e => e.ativa).length;
+    el.innerHTML = `
+      <form class="painel form-linha" id="etq-nova">
+        <div class="painel-cab"><h2>Nova etiqueta</h2><span class="texto-3">Modalidades usadas para classificar as demandas</span></div>
+        <div class="etq-nova-corpo">
+          <label class="campo"><span>Nome</span><input name="nome" maxlength="40" required placeholder="Ex.: Canil"></label>
+          <div class="campo"><span>Cor</span>${paleta('cor_nova', PALETA[0])}</div>
+          <button class="btn btn-primario" type="submit">${ICON('plus', 16)} Adicionar</button>
+        </div>
+      </form>
+      <section class="painel">
+        <header class="painel-cab"><h2>Etiquetas</h2><span class="texto-3">${ativas} ativas de ${lista.length}</span></header>
+        <div class="etq-lista">${lista.map(linha).join('') || '<div class="vazio">Nenhuma etiqueta.</div>'}</div>
+      </section>
+      <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>Etiquetas em uso não podem ser excluídas. Desative-as: as demandas antigas continuam com a etiqueta, mas ela deixa de aparecer nos novos cadastros.</span></p>`;
+    ligarPaleta(el);
+
+    const nova = $('#etq-nova', el);
+    nova.onsubmit = ev => {
+      ev.preventDefault();
+      executar(el, 'etiqueta.salvar', { nome: nova.elements.nome.value.trim(), cor: corDe(nova, 'cor_nova') }, `Etiqueta "${nova.elements.nome.value.trim()}" criada.`);
+    };
+
+    $$('.etq-linha', el).forEach(l => {
+      const e = lista.find(x => x.id === l.dataset.id);
+      if (l.tagName === 'FORM') {
+        const inp = $('[autofocus]', l); if (inp) inp.focus();
+        $('[data-cancelar]', l).onclick = () => { editando = null; desenhar(el); };
+        l.onsubmit = ev => {
+          ev.preventDefault();
+          executar(el, 'etiqueta.salvar', { id: e.id, nome: l.elements.nome.value.trim(), cor: corDe(l, 'cor_' + e.id), ativa: e.ativa }, 'Etiqueta atualizada.');
+        };
+        return;
+      }
+      $('[data-ativa]', l).onchange = ev => executar(el, 'etiqueta.salvar', { id: e.id, nome: e.nome, cor: e.cor, ativa: ev.target.checked },
+        `"${e.nome}" ${ev.target.checked ? 'ativada' : 'desativada'}.`);
+      $('[data-editar]', l).onclick = () => { editando = e.id; desenhar(el); };
+      $('[data-excluir]', l).onclick = async () => {
+        if (await P3.confirmar(`Excluir "${e.nome}"?`, 'A etiqueta não está em nenhuma demanda e será removida definitivamente.', 'Excluir', true)) {
+          executar(el, 'etiqueta.excluir', { id: e.id }, `"${e.nome}" excluída.`);
+        }
+      };
+    });
+  }
+
+  async function executar(el, acao, payload, msg) {
+    $$('button, input', el).forEach(x => { x.disabled = true; });
+    try {
+      lista = await P3_API.call(acao, payload);
+      P3.state.etiquetas = lista.map(e => ({ id: e.id, nome: e.nome, cor: e.cor, ativa: e.ativa }));
+      editando = null;
+      P3.toast(msg);
+    } catch (e) { P3.falha(e); }
+    desenhar(el);
+  }
+
+  P3.views.etiquetas = async function (el) {
+    P3.definirTitulo('Etiquetas', 'Modalidades de policiamento');
+    el.innerHTML = '<div class="skeleton" style="height:150px;margin-bottom:16px"></div><div class="skeleton" style="height:300px"></div>';
+    try {
+      lista = await P3_API.call('etiquetas.listar');
+      editando = null;
+      if (location.hash.indexOf('#/etiquetas') === 0) desenhar(el);
+    } catch (e) {
+      P3.falha(e);
+      el.innerHTML = `<div class="vazio vazio-grande"><h2>Não foi possível carregar</h2><p class="texto-2">${esc(e.message)}</p></div>`;
+    }
+  };
+
+  P3.paletaCores = { html: paleta, ligar: ligarPaleta, valor: corDe, PALETA };
+})();

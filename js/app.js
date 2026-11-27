@@ -2,14 +2,15 @@
 (function () {
   const API = window.P3_API;
   const CFG = window.P3_CONFIG;
-  const ASSINATURA = 'Sistema desenvolvido pela 3ª Seção do 14º BPM · Versão ' + CFG.VERSAO;
+  const VERSAO = '6.1';
+  const ASSINATURA = 'Sistema desenvolvido pela 3ª Seção do 14º BPM · Versão ' + VERSAO;
 
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = n => String(n).padStart(2, '0');
 
-  const P3 = window.P3 = { $, $$, esc, views: {}, state: {}, ASSINATURA };
+  const P3 = window.P3 = { $, $$, esc, views: {}, state: {}, ASSINATURA, VERSAO };
 
   /* ---------- Datas ---------- */
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -44,6 +45,7 @@
 
   /* ---------- Ajudantes de dados ---------- */
   P3.coluna = id => (P3.state.colunas || []).find(c => c.id === id);
+  P3.etiquetasAtivas = () => (P3.state.etiquetas || []).filter(e => e.ativa !== false);
   P3.etiquetasDe = d => String(d.Modalidades || '').split(',').filter(Boolean)
     .map(id => (P3.state.etiquetas || []).find(e => e.id === id)).filter(Boolean);
   P3.ehGestor = () => ['Administrador', 'Operador'].includes(P3.state.usuario && P3.state.usuario.perfil);
@@ -135,12 +137,12 @@
     { id: 'hoje', rotulo: 'Hoje', icone: 'hoje', perfis: GEST, grupo: 'Operacional' },
     { id: 'concluidas', rotulo: 'Concluídas', icone: 'concluidas', perfis: ['Consultor'], grupo: 'Operacional' },
     { id: 'kanban', rotulo: 'Kanban', icone: 'kanban', perfis: GEST, grupo: 'Operacional' },
-    { id: 'agenda', rotulo: 'Agenda', icone: 'agenda', perfis: TODOS, grupo: 'Operacional', breve: true },
-    { id: 'numeracao', rotulo: 'Numeração', icone: 'numeracao', perfis: GEST, grupo: 'Operacional', breve: true },
+    { id: 'agenda', rotulo: 'Agenda', icone: 'agenda', perfis: TODOS, grupo: 'Operacional' },
+    { id: 'numeracao', rotulo: 'Numeração', icone: 'numeracao', perfis: GEST, grupo: 'Operacional' },
     { id: 'escalas', rotulo: 'Escalas', icone: 'escalas', perfis: TODOS, grupo: 'Publicações', breve: true },
     { id: 'documentos', rotulo: 'Documentos', icone: 'documentos', perfis: TODOS, grupo: 'Publicações', breve: true },
     { id: 'relatorios', rotulo: 'Relatórios', icone: 'relatorios', perfis: GEST, grupo: 'Gestão', breve: true },
-    { id: 'etiquetas', rotulo: 'Etiquetas', icone: 'etiquetas', perfis: GEST, grupo: 'Gestão', breve: true },
+    { id: 'etiquetas', rotulo: 'Etiquetas', icone: 'etiquetas', perfis: GEST, grupo: 'Gestão' },
     { id: 'admin', rotulo: 'Administração', icone: 'admin', perfis: ['Administrador'], grupo: 'Gestão' }
   ];
   P3.navPermitida = () => P3.NAV.filter(n => n.perfis.includes(P3.state.usuario.perfil));
@@ -388,8 +390,8 @@
     P3.definirTitulo(nav.rotulo, 'Módulo da próxima fase');
     el.innerHTML = `<div class="vazio vazio-grande">
       <div class="vazio-ico">${ICON(nav.icone, 26)}</div>
-      <h2>${esc(nav.rotulo)} chega na Fase 2</h2>
-      <p class="texto-2">Este módulo já tem lugar reservado no layout e será construído na próxima etapa, seguindo a especificação v5.0.</p>
+      <h2>${esc(nav.rotulo)} chega numa próxima fase</h2>
+      <p class="texto-2">Este módulo já tem lugar reservado no layout e será construído nas próximas etapas, seguindo a especificação v5.0.</p>
     </div>`;
   };
 

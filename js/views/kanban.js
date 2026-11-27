@@ -124,7 +124,7 @@
       <label class="campo"><span>Tipo de evento</span>
         <select id="f-tipo"><option value="">Todos</option>${P3.state.tipos.map(t => `<option${F.tipo === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
       <div class="campo"><span>Etiquetas</span>
-        <div class="chips-escolha">${P3.state.etiquetas.map(e => `
+        <div class="chips-escolha">${P3.etiquetasAtivas().map(e => `
           <label class="chip-check"><input type="checkbox" value="${esc(e.id)}"${F.etiquetas.includes(e.id) ? ' checked' : ''}><i style="background:${esc(e.cor)}"></i>${esc(e.nome)}</label>`).join('')}</div></div>
       <label class="interruptor"><input type="checkbox" id="f-arq"${F.arquivados ? ' checked' : ''}><span></span>Mostrar arquivadas</label>
       <div class="popover-rodape"><button class="btn btn-pequeno" id="f-limpar">Limpar filtros</button></div>`;

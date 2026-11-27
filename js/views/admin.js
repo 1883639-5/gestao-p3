@@ -1,8 +1,9 @@
-/* Administração: usuários, solicitações de acesso e auditoria. */
+/* Administração: usuários, solicitações de acesso, colunas do Kanban e auditoria. */
 (function () {
   const { esc, $, $$ } = P3;
   let aba = 'usuarios';
   let dados = null;
+  let colunas = null, editCol = null;
 
   const PERFIS = ['Administrador', 'Operador', 'Consultor'];
   const DESC = {
@@ -72,16 +73,104 @@
       </div></section>`;
   }
 
+  function abaColunas() {
+    if (!colunas) return '<div class="skeleton" style="height:320px"></div>';
+    const PAL = P3.paletaCores;
+    const linha = (c, i) => editCol === c.id ? `
+      <form class="col-linha editando" data-id="${esc(c.id)}">
+        <input class="etq-nome-inp" name="nome" value="${esc(c.nome)}" maxlength="40" required autofocus>
+        ${PAL.html('cor_' + c.id, c.cor)}
+        <div class="etq-acoes"><button type="button" class="btn btn-pequeno" data-cancelar>Cancelar</button><button class="btn btn-primario btn-pequeno">Salvar</button></div>
+      </form>` : `
+      <div class="col-linha${c.ativa ? '' : ' inativo'}" data-id="${esc(c.id)}">
+        <div class="col-ordem">
+          <button class="btn-icone" data-subir title="Subir"${i === 0 ? ' disabled' : ''}>${ICON('cima', 16)}</button>
+          <button class="btn-icone" data-descer title="Descer"${i === colunas.length - 1 ? ' disabled' : ''}>${ICON('baixo', 16)}</button>
+        </div>
+        <span class="etq-amostra" style="background:${esc(c.cor)}"></span>
+        <span class="etq-nome"><strong>${esc(c.nome)}</strong><span class="texto-3">${c.qtd ? `${c.qtd} ${c.qtd === 1 ? 'demanda' : 'demandas'}` : 'Vazia'}</span></span>
+        <label class="interruptor" title="Demandas nesta coluna contam como concluídas e ficam visíveis ao Consultor"><input type="checkbox" data-conclusao${c.conclusao ? ' checked' : ''}><span></span><em>Conclusão</em></label>
+        <label class="interruptor" title="${c.ativa ? 'Ativa' : 'Inativa'}"><input type="checkbox" data-ativa${c.ativa ? ' checked' : ''}><span></span><em>${c.ativa ? 'Ativa' : 'Inativa'}</em></label>
+        <button class="btn-icone" data-editar title="Renomear / cor">${ICON('lapis', 16)}</button>
+      </div>`;
+    return `
+      <form class="painel form-linha" id="col-nova">
+        <div class="painel-cab"><h2>Nova coluna</h2><span class="texto-3">Entra no fim do quadro; depois ajuste a posição</span></div>
+        <div class="etq-nova-corpo">
+          <label class="campo"><span>Nome</span><input name="nome" maxlength="40" required placeholder="Ex.: Aguardando efetivo"></label>
+          <div class="campo"><span>Cor</span>${PAL.html('cor_col_nova', '#0891b2')}</div>
+          <button class="btn btn-primario" type="submit">${ICON('plus', 16)} Adicionar</button>
+        </div>
+      </form>
+      <section class="painel">
+        <header class="painel-cab"><h2>Colunas do Kanban</h2><span class="texto-3">Ordem da esquerda para a direita</span></header>
+        <div class="etq-lista">${colunas.map(linha).join('')}</div>
+      </section>
+      <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>Para desativar uma coluna, mova antes as demandas dela. Mantenha pelo menos uma coluna de <b>conclusão</b> ativa: é por ela que o Consultor vê as demandas concluídas.</span></p>`;
+  }
+
+  function ligarColunas(el) {
+    const PAL = P3.paletaCores;
+    if (!colunas) {
+      P3_API.call('colunas.listar').then(r => { colunas = r; if (aba === 'colunas') desenhar(el); }).catch(P3.falha);
+      return;
+    }
+    PAL.ligar(el);
+    const nova = $('#col-nova', el);
+    nova.onsubmit = ev => {
+      ev.preventDefault();
+      const nome = nova.elements.nome.value.trim();
+      executarCol(el, 'coluna.salvar', { nome, cor: PAL.valor(nova, 'cor_col_nova'), ativa: true, conclusao: false }, `Coluna "${nome}" criada.`);
+    };
+    $$('.col-linha', el).forEach(l => {
+      const c = colunas.find(x => x.id === l.dataset.id);
+      const i = colunas.indexOf(c);
+      if (l.tagName === 'FORM') {
+        $('[autofocus]', l).focus();
+        $('[data-cancelar]', l).onclick = () => { editCol = null; desenhar(el); };
+        l.onsubmit = ev => {
+          ev.preventDefault();
+          executarCol(el, 'coluna.salvar', Object.assign({}, c, { nome: l.elements.nome.value.trim(), cor: PAL.valor(l, 'cor_' + c.id) }), 'Coluna atualizada.');
+        };
+        return;
+      }
+      const reordenar = passo => {
+        const ids = colunas.map(x => x.id);
+        ids.splice(i, 1); ids.splice(i + passo, 0, c.id);
+        executarCol(el, 'colunas.reordenar', { ids }, 'Ordem das colunas atualizada.');
+      };
+      $('[data-subir]', l).onclick = () => reordenar(-1);
+      $('[data-descer]', l).onclick = () => reordenar(1);
+      $('[data-editar]', l).onclick = () => { editCol = c.id; desenhar(el); };
+      $('[data-ativa]', l).onchange = ev => executarCol(el, 'coluna.salvar', Object.assign({}, c, { ativa: ev.target.checked }),
+        `"${c.nome}" ${ev.target.checked ? 'ativada' : 'desativada'}.`);
+      $('[data-conclusao]', l).onchange = ev => executarCol(el, 'coluna.salvar', Object.assign({}, c, { conclusao: ev.target.checked }),
+        `"${c.nome}" ${ev.target.checked ? 'agora é' : 'deixou de ser'} coluna de conclusão.`);
+    });
+  }
+
+  async function executarCol(el, acao, payload, msg) {
+    $$('button, select, input', $('.admin-corpo', el)).forEach(x => { x.disabled = true; });
+    try {
+      colunas = await P3_API.call(acao, payload);
+      P3.state.colunas = colunas.filter(c => c.ativa).map(c => ({ id: c.id, nome: c.nome, ordem: c.ordem, cor: c.cor, conclusao: c.conclusao }));
+      editCol = null;
+      P3.toast(msg);
+    } catch (e) { P3.falha(e); }
+    desenhar(el);
+  }
+
   function desenhar(el) {
     const n = dados.solicitacoes.length;
     P3.state.solicitacoesPendentes = n;
     P3.atualizarBadges();
-    const abas = [['usuarios', 'Usuários', 'usuarios'], ['solicitacoes', 'Solicitações', 'caixa'], ['auditoria', 'Auditoria', 'historico']];
+    const abas = [['usuarios', 'Usuários', 'usuarios'], ['solicitacoes', 'Solicitações', 'caixa'], ['colunas', 'Colunas', 'colunas'], ['auditoria', 'Auditoria', 'historico']];
     el.innerHTML = `
       <div class="abas">${abas.map(([id, rot, ico]) => `<button class="aba${aba === id ? ' ativa' : ''}" data-aba="${id}">${ICON(ico, 16)} ${rot}${id === 'solicitacoes' && n ? ` <b class="badge">${n}</b>` : ''}</button>`).join('')}</div>
-      <div class="admin-corpo">${aba === 'usuarios' ? abaUsuarios() : aba === 'solicitacoes' ? abaSolicitacoes() : abaAuditoria()}</div>`;
+      <div class="admin-corpo">${aba === 'usuarios' ? abaUsuarios() : aba === 'solicitacoes' ? abaSolicitacoes() : aba === 'colunas' ? abaColunas() : abaAuditoria()}</div>`;
 
     $$('[data-aba]', el).forEach(b => b.onclick = () => { aba = b.dataset.aba; desenhar(el); });
+    if (aba === 'colunas') ligarColunas(el);
 
     const novo = $('#ad-novo', el);
     if (novo) novo.onsubmit = async ev => {
@@ -128,6 +217,7 @@
     el.innerHTML = `<div class="abas"><div class="skeleton" style="height:36px;width:320px"></div></div>
       <div class="skeleton" style="height:140px;margin-bottom:16px"></div><div class="skeleton" style="height:320px"></div>`;
     try {
+      colunas = null; editCol = null;
       dados = await P3_API.call('admin.dados');
       if (location.hash.indexOf('#/admin') === 0 || !location.hash) desenhar(el);
     } catch (e) {

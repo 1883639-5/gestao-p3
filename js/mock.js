@@ -21,8 +21,10 @@
     { id: 'etq_2', nome: 'CHOQUE', cor: '#dc2626' },
     { id: 'etq_3', nome: 'ROCAM', cor: '#7c3aed' },
     { id: 'etq_4', nome: 'Trânsito', cor: '#0891b2' },
-    { id: 'etq_5', nome: 'Turismo', cor: '#16a34a' }
+    { id: 'etq_5', nome: 'Turismo', cor: '#16a34a' },
+    { id: 'etq_6', nome: 'Ambiental', cor: '#65a30d', ativa: false }
   ];
+  etiquetas.forEach(e => { if (e.ativa === undefined) e.ativa = true; });
   const tipos = ['Policiamento Ordinário', 'Operação Policial', 'Escolta', 'Instrução', 'Reunião'];
 
   let seq = 0;
@@ -47,6 +49,7 @@
     D({ Origem: 'Detran-PR', Assunto: 'Blitz educativa de trânsito', Tipo_Evento: 'Operação Policial', Modalidades: 'etq_4', Local: 'Av. JK com Av. Paraná', Data_Inicio: dia(-3, 19, 0), Data_Fim: dia(-3, 23, 0), Efetivo_Solicitado: '12 policiais', ID_Coluna: 'col_3' }),
     D({ Origem: 'Itaipu Binacional', Assunto: 'Visita de comitiva oficial', Tipo_Evento: 'Escolta', Modalidades: 'etq_3', Local: 'Itaipu — Centro de Recepção', Data_Inicio: dia(-6, 9, 0), Data_Fim: dia(-6, 15, 0), Efetivo_Solicitado: '8 policiais', ID_Coluna: 'col_3', Descricao: 'Escolta da comitiva do aeroporto até a usina e retorno.' }),
     D({ Origem: 'Paróquia São João Batista', Assunto: 'Procissão de Corpus Christi', Tipo_Evento: 'Policiamento Ordinário', Modalidades: 'etq_1,etq_4', Local: 'Centro — Rua Almirante Barroso', Data_Inicio: dia(-12, 8, 0), Data_Fim: dia(-12, 12, 0), Efetivo_Solicitado: '10 policiais', ID_Coluna: 'col_3' }),
+    D({ Origem: 'Câmara Municipal', Assunto: 'Sessão solene — cadastro duplicado', Tipo_Evento: 'Policiamento Ordinário', Modalidades: '', Local: 'Câmara Municipal', Data_Inicio: dia(4, 19, 0), Data_Fim: dia(4, 22, 0), ID_Coluna: 'col_1', Excluido: true }),
     D({ Origem: 'Universidade Federal (UNILA)', Assunto: 'Palestra de segurança no campus', Tipo_Evento: 'Instrução', Modalidades: '', Local: 'UNILA — Auditório', Data_Inicio: dia(8, 19, 0), Data_Fim: dia(8, 21, 0), ID_Coluna: 'col_1', Prazo: dia(6) })
   ];
 
@@ -80,6 +83,12 @@
     Object.keys(m).forEach(a => { r[a] = m[a] + 1; });
     return r;
   }
+  function listarEtq() {
+    return clone(etiquetas.map(e => ({ ...e, usos: demandas.filter(d => !d.Excluido && String(d.Modalidades).split(',').includes(e.id)).length })));
+  }
+  function listarCol() {
+    return clone(colunas.map(c => ({ ...c, ativa: c.ativa !== false, qtd: demandas.filter(d => !d.Excluido && d.ID_Coluna === c.id).length })));
+  }
   function adminDados() { return clone({ usuarios: usuariosDemo, solicitacoes, auditoria }); }
   function log(acao, resumo) { auditoria.unshift({ dataHora: dia(0, new Date().getHours(), new Date().getMinutes()), usuario: sessao.email, acao, resumo }); }
 
@@ -96,13 +105,13 @@
     },
     logout() { sessao = null; return true; },
     bootstrap() {
-      const r = { usuario: sessao, colunas, etiquetas, tipos, versao: '6.0', hoje: dia(0) };
+      const r = { usuario: sessao, colunas: colunas.filter(c => c.ativa !== false), etiquetas, tipos, versao: '6.0', hoje: dia(0) };
       if (sessao.perfil === 'Consultor') {
         const campos = ['ID', 'Numero_Sequencial', 'Assunto', 'Tipo_Evento', 'Modalidades', 'Local', 'Data_Inicio', 'Data_Fim', 'ID_Coluna', 'Descricao', 'Estande_Tiro'];
-        r.demandas = demandas.filter(d => d.ID_Coluna === 'col_3' && !d.Arquivado && d.Tipo_Evento !== 'Reunião')
+        r.demandas = demandas.filter(d => d.ID_Coluna === 'col_3' && !d.Arquivado && !d.Excluido && d.Tipo_Evento !== 'Reunião')
           .map(d => { const o = {}; campos.forEach(c => { o[c] = d[c]; }); return o; });
       } else {
-        r.demandas = demandas;
+        r.demandas = demandas.filter(d => !d.Excluido);
         r.proximos = proximos();
         r.responsaveis = ['2º Ten. Delogo', 'Cb. Ribeiro', 'Sgt. Andrade'];
         if (sessao.perfil === 'Administrador') r.solicitacoesPendentes = solicitacoes.length;
@@ -137,6 +146,47 @@
       const x = demandas.find(y => y.ID === d.id); x.Arquivado = !!d.arquivar;
       log(d.arquivar ? 'Arquivou demanda' : 'Restaurou demanda', x.Numero_Sequencial);
       return clone(x);
+    },
+    'demanda.excluir'(d) {
+      const x = demandas.find(y => y.ID === d.id); x.Excluido = !!d.excluir;
+      log(d.excluir ? 'Excluiu demanda' : 'Restaurou demanda excluída', x.Numero_Sequencial);
+      return clone(x);
+    },
+    'numeracao.listar'(d) {
+      const a = String(d.ano || ano);
+      const anos = [...new Set(demandas.map(x => x.Ano).concat([ano]))].sort().reverse();
+      return clone({ ano: a, anos, demandas: demandas.filter(x => x.Ano === a) });
+    },
+    'etiquetas.listar'() { return listarEtq(); },
+    'etiqueta.salvar'(d) {
+      const n = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+      if (etiquetas.some(e => e.id !== d.id && n(e.nome) === n(d.nome))) throw erro('Já existe uma etiqueta com esse nome.');
+      if (d.id) Object.assign(etiquetas.find(e => e.id === d.id), { nome: d.nome, cor: d.cor, ativa: d.ativa !== false });
+      else etiquetas.push({ id: 'etq_' + Date.now(), nome: d.nome, cor: d.cor, ativa: true });
+      log(d.id ? 'Alterou etiqueta' : 'Criou etiqueta', d.nome);
+      return listarEtq();
+    },
+    'etiqueta.excluir'(d) {
+      const u = listarEtq().find(e => e.id === d.id);
+      if (u.usos) throw erro(`A etiqueta "${u.nome}" está em ${u.usos} demanda(s). Desative-a em vez de excluir.`);
+      etiquetas.splice(etiquetas.findIndex(e => e.id === d.id), 1);
+      return listarEtq();
+    },
+    'colunas.listar'() { return listarCol(); },
+    'coluna.salvar'(d) {
+      const c = colunas.find(x => x.id === d.id);
+      const qtd = demandas.filter(x => !x.Excluido && x.ID_Coluna === d.id).length;
+      if (c && c.ativa !== false && d.ativa === false && qtd) throw erro(`Mova as ${qtd} demanda(s) da coluna "${c.nome}" antes de desativá-la.`);
+      const depois = colunas.map(x => x === c ? { ativa: d.ativa !== false, conclusao: !!d.conclusao } : { ativa: x.ativa !== false, conclusao: x.conclusao });
+      if (!c) depois.push({ ativa: true, conclusao: !!d.conclusao });
+      if (!depois.some(x => x.ativa && x.conclusao)) throw erro('Mantenha pelo menos uma coluna ativa marcada como "conclusão" (é ela que o Consultor vê).');
+      if (c) Object.assign(c, { nome: d.nome, cor: d.cor, ativa: d.ativa !== false, conclusao: !!d.conclusao });
+      else colunas.push({ id: 'col_' + Date.now(), nome: d.nome, cor: d.cor, ordem: colunas.length + 1, ativa: true, conclusao: !!d.conclusao });
+      return listarCol();
+    },
+    'colunas.reordenar'(d) {
+      colunas.sort((a, b) => d.ids.indexOf(a.id) - d.ids.indexOf(b.id)).forEach((c, i) => { c.ordem = i + 1; });
+      return listarCol();
     },
     'admin.dados'() { return adminDados(); },
     'usuario.salvar'(d) {
