@@ -2,7 +2,7 @@
 (function () {
   const API = window.P3_API;
   const CFG = window.P3_CONFIG;
-  const VERSAO = '6.5.2';
+  const VERSAO = '6.5.3';
   const ASSINATURA = 'Sistema desenvolvido pela 3ª Seção do 14º BPM · Versão ' + VERSAO;
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -53,9 +53,42 @@
   P3.concluida = d => { const c = P3.coluna(d.ID_Coluna); return !!(c && c.conclusao); };
   P3.iniciais = nome => String(nome || '?').replace(/^(\d+º\s*)?(Sd|Cb|Sgt|Ten|Cap|Maj|Ten\.?-?Cel|Cel)\.?\s+/i, '')
     .split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase() || '?';
+  /** Nome mostrado na saudação e no menu: nome de guerra; se vazio, o primeiro nome. [v6.5.3] */
+  P3.nomeExibicao = function (u) {
+    if (!u) return '';
+    if (u.nomeGuerra) return u.nomeGuerra;
+    return String(u.nome || u.email || '').replace(/^(\d+º\s*)?(Sd|Cb|Sgt|Ten|Cap|Maj|Ten\.?-?Cel|Cel)\.?\s+/i, '').split(/\s+/)[0] || '';
+  };
+  P3.saudacao = function () {
+    const h = new Date().getHours();
+    return (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + ', ' + P3.nomeExibicao(P3.state.usuario);
+  };
+
+  /* ---------- Dias da demanda (período principal + dias não corridos) [v6.5.3] ---------- */
+  P3.datasExtras = function (d) {
+    try {
+      const a = typeof d.Datas_Extras === 'string' ? JSON.parse(d.Datas_Extras || '[]') : (d.Datas_Extras || []);
+      return Array.isArray(a) ? a.filter(x => x && x.i && x.f) : [];
+    } catch (e) { return []; }
+  };
+  /** Lista [{i, f, extra}] em ordem; i/f no formato yyyy-MM-ddTHH:mm. */
+  P3.ocorrencias = function (d) {
+    const l = d.Data_Inicio ? [{ i: String(d.Data_Inicio), f: String(d.Data_Fim || d.Data_Inicio), extra: false }] : [];
+    return l.concat(P3.datasExtras(d).map(x => ({ i: x.i, f: x.f, extra: true }))).sort((a, b) => a.i < b.i ? -1 : 1);
+  };
+  P3.primeiraData = d => (P3.ocorrencias(d)[0] || { i: String(d.Data_Inicio || '') }).i;
+  P3.ultimaData = d => P3.ocorrencias(d).reduce((m, o) => (o.f > m ? o.f : m), String(d.Data_Fim || d.Data_Inicio || ''));
+  /** A demanda acontece no dia (yyyy-MM-dd)? Devolve a ocorrência daquele dia ou null. */
+  P3.ocorreEm = (d, dia) => P3.ocorrencias(d).find(o => o.i.slice(0, 10) <= dia && o.f.slice(0, 10) >= dia) || null;
+  /** Alguma ocorrência toca o intervalo [ini, fim] (datas yyyy-MM-dd)? */
+  P3.ocorreEntre = (d, ini, fim) => P3.ocorrencias(d).some(o => o.i.slice(0, 10) <= fim && o.f.slice(0, 10) >= ini);
+  /** Cópia da demanda com as datas do dia pedido (para listas de "hoje" e "próximos dias"). */
+  P3.naDia = (d, dia) => { const o = P3.ocorreEm(d, dia); return o ? Object.assign({}, d, { Data_Inicio: o.i, Data_Fim: o.f, _extra: o.extra }) : null; };
+  P3.comecaEm = (d, dia) => { const o = P3.ocorrencias(d).find(x => x.i.slice(0, 10) === dia); return o ? Object.assign({}, d, { Data_Inicio: o.i, Data_Fim: o.f, _extra: o.extra }) : null; };
+  P3.diaRelativo = n => { const x = new Date(); x.setDate(x.getDate() + n); return P3.ymd(x); };
+
   P3.avatar = function (u, tam) {
     const s = tam || 32;
-    if (u && u.foto) return `<img class="avatar" src="${esc(u.foto)}" width="${s}" height="${s}" alt="" referrerpolicy="no-referrer">`;
     return `<span class="avatar" style="width:${s}px;height:${s}px;font-size:${Math.round(s * 0.38)}px">${esc(P3.iniciais(u && (u.nome || u.email)))}</span>`;
   };
   P3.chipEtiqueta = e => `<span class="chip-etq"><i style="background:${esc(e.cor)}"></i>${esc(e.nome)}</span>`;
@@ -142,7 +175,7 @@
     { id: 'escalas', rotulo: 'Escalas', icone: 'escalas', perfis: TODOS, grupo: 'Publicações' },
     { id: 'documentos', rotulo: 'Documentos', icone: 'documentos', perfis: TODOS, grupo: 'Publicações' },
     { id: 'relatorios', rotulo: 'Relatórios', icone: 'relatorios', perfis: GEST, grupo: 'Gestão' },
-    { id: 'etiquetas', rotulo: 'Etiquetas', icone: 'etiquetas', perfis: GEST, grupo: 'Gestão' },
+    { id: 'etiquetas', rotulo: 'Equipes/Unidades', icone: 'etiquetas', perfis: GEST, grupo: 'Gestão' },
     { id: 'admin', rotulo: 'Administração', icone: 'admin', perfis: ['Administrador'], grupo: 'Gestão' },
     { id: 'atualizacoes', rotulo: 'Atualizações', icone: 'atualizacoes', perfis: TODOS, grupo: 'Sistema' }
   ];
@@ -163,16 +196,22 @@
       <div class="login">
         <button class="btn-icone login-tema" onclick="P3.alternarTema()" title="Alternar tema" data-tema-ico>${ICON(escuro ? 'sol' : 'lua', 18)}</button>
         <div class="login-caixa">
-          ${LOGO(56)}
+          <div class="login-brasao">${BRASAO(96)}</div>
           <h1>Gestão P/3</h1>
           <p class="texto-2">14º Batalhão de Polícia Militar · Seção de Planejamento</p>
           <div id="login-area" class="login-area"></div>
           ${aviso ? `<div class="aviso aviso-alerta">${ICON('alerta', 16)}<span>${esc(aviso)}</span></div>` : ''}
-          <p class="texto-3 login-nota">Acesso restrito a usuários autorizados pela P/3.<br>Entre com sua Conta Google.<br><a href="privacidade.html" class="link">Política de privacidade</a></p>
+          <p class="texto-3 login-nota">Acesso restrito a usuários autorizados pela P/3.<br>Entre com o seu e-mail institucional.</p>
+          <div class="login-links">
+            <button type="button" class="link" id="lg-como">${ICON('ajuda', 15)} Como obter acesso</button>
+            <a href="privacidade.html#policiamento" class="link">${ICON('documentos', 15)} Solicitar policiamento para evento</a>
+            <a href="privacidade.html" class="link">${ICON('cadeado', 15)} Política de privacidade</a>
+          </div>
         </div>
         <footer class="assinatura">${esc(ASSINATURA)}</footer>
       </div>`;
 
+    $('#lg-como').onclick = P3.comoObterAcesso;
     const area = $('#login-area');
     if (API.demo) return escolhaPerfil(area, false);
     area.innerHTML = `<div class="carregando">${spinner()} Carregando…</div>`;
@@ -197,8 +236,8 @@
     try { escolhido = localStorage.getItem('p3_perfil_teste'); } catch (e) {}
     if (!P3.PERFIS.some(p => p.id === escolhido)) escolhido = 'Administrador';
     $('.login-nota').innerHTML = comCodigo
-      ? 'Modo de teste ativado pela P/3. O login com Conta Google está desligado.<br><a href="privacidade.html" class="link">Política de privacidade</a>'
-      : 'Modo demonstração: nenhum dado real é usado.<br><a href="privacidade.html" class="link">Política de privacidade</a>';
+      ? 'Modo de teste ativado pela P/3. O login com Conta Google está desligado.'
+      : 'Modo demonstração: nenhum dado real é usado.';
     area.innerHTML = `<div class="demo-selo">${comCodigo ? 'Modo de teste · escolha o perfil' : 'Modo demonstração · dados fictícios'}</div>
       <div class="perfis-escolha" role="radiogroup" aria-label="Perfil de acesso">
         ${P3.PERFIS.map(p => `<label class="perfil-op"><input type="radio" name="perfil" value="${p.id}"${p.id === escolhido ? ' checked' : ''}>
@@ -236,7 +275,7 @@
     carregarGoogle().then(() => {
       google.accounts.id.initialize({
         client_id: CFG.GOOGLE_CLIENT_ID,
-        callback: r => entrar({ credential: r.credential }),
+        callback: r => { credencial = r.credential; entrar({ credential: r.credential }); },
         ux_mode: 'popup',
         auto_select: false,
         cancel_on_tap_outside: true
@@ -251,7 +290,7 @@
     });
   };
 
-  let googlePromise = null;
+  let googlePromise = null, credencial = null;
   function carregarGoogle() {
     if (window.google && google.accounts) return Promise.resolve();
     if (!googlePromise) {
@@ -278,44 +317,190 @@
     }
   }
 
+  /** Perfis que o próprio policial escolhe ao pedir acesso. [v6.5.3] */
+  const FUNCOES_PEDIDO = [
+    { id: 'Operador', txt: 'Auxiliares das seções (P1, P3, SJD, 1ª Cia…) e Supervisores (Capitães e Majores).' },
+    { id: 'Consultor', txt: 'Quem exerce a função de CPU (Coordenador de Policiamento da Unidade) ou Adjunto.' },
+    { id: 'Administrador', txt: 'Somente os gestores do sistema na P/3.' }
+  ];
+
   function telaPendente(r) {
+    if (r.motivo === 'formulario') return formularioAcesso(r);
     const inativo = r.motivo === 'inativo';
     $('#login-area').innerHTML = `
       <div class="pendente">
         <div class="pendente-ico">${ICON(inativo ? 'alerta' : 'relogio', 22)}</div>
-        <h2>${inativo ? 'Acesso desativado' : 'Solicitação enviada'}</h2>
+        <h2>${inativo ? 'Acesso desativado' : 'Pedido enviado'}</h2>
         <p class="texto-2">${inativo
           ? 'Sua conta está desativada no sistema. Procure a P/3 para reativar.'
-          : 'Seu pedido de acesso foi registrado. Assim que o administrador liberar, entre novamente.'}</p>
+          : 'Seu pedido de acesso foi registrado e aguarda o Administrador. Depois de liberado, entre novamente com o mesmo e-mail.'}</p>
         <div class="pendente-email">${esc(r.email)}</div>
         <button class="btn" onclick="P3.telaLogin()">Usar outra conta</button>
       </div>`;
   }
 
+  P3.telaPendente = telaPendente;
+
+  /** Primeiro acesso de quem ainda não tem permissão: nome completo, nome de guerra e função. */
+  function formularioAcesso(r) {
+    $('.login-nota').innerHTML = '';
+    $('#login-area').innerHTML = `
+      <form class="pedido form" id="pedido" novalidate>
+        <div class="pedido-cab"><h2>Pedir acesso</h2><span class="pendente-email">${esc(r.email)}</span></div>
+        <label class="campo"><span>Nome completo *</span><input name="nome" maxlength="120" autocomplete="name" value="${esc(r.nome || '')}" placeholder="Ex.: João da Silva Santos"></label>
+        <label class="campo"><span>Nome de guerra *</span><input name="nomeGuerra" maxlength="40" placeholder="Ex.: Silva"></label>
+        <fieldset class="campo pedido-funcoes"><legend>Função (tipo de usuário) *</legend>
+          ${FUNCOES_PEDIDO.map(f => `<label class="pedido-funcao"><input type="radio" name="perfil" value="${f.id}"><span><strong>${f.id}</strong><small>${esc(f.txt)}</small></span></label>`).join('')}
+        </fieldset>
+        <p class="texto-3 pedido-nota">O Administrador confere o pedido e pode ajustar a função antes de liberar.</p>
+        <div id="pedido-erro"></div>
+        <button class="btn btn-primario btn-bloco" id="pedido-ok">${ICON('enviar', 16)} Enviar pedido</button>
+        <button type="button" class="btn btn-bloco" onclick="P3.telaLogin()">Cancelar</button>
+      </form>`;
+    const f = $('#pedido');
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      const erro = m => { $('#pedido-erro').innerHTML = m ? `<div class="aviso aviso-perigo">${ICON('alerta', 16)}<span>${esc(m)}</span></div>` : ''; };
+      const nome = f.elements.nome.value.trim(), nomeGuerra = f.elements.nomeGuerra.value.trim();
+      const p = f.querySelector('input[name=perfil]:checked');
+      if (nome.split(/\s+/).length < 2) return erro('Informe o nome completo.');
+      if (!nomeGuerra) return erro('Informe o nome de guerra.');
+      if (!p) return erro('Escolha a função.');
+      const btn = $('#pedido-ok');
+      btn.disabled = true; btn.innerHTML = spinner() + ' Enviando…';
+      try {
+        const resp = await API.call('acesso.solicitar', { credential: credencial, nome, nomeGuerra, perfil: p.value });
+        if (resp.motivo === 'liberado') return P3.telaLogin('Seu acesso já está liberado. Entre novamente.');
+        telaPendente(resp);
+      } catch (e) {
+        btn.disabled = false; btn.innerHTML = ICON('enviar', 16) + ' Enviar pedido';
+        erro(e.code === 'LOGIN' ? 'O login expirou. Clique em Cancelar e entre de novo.' : e.message);
+      }
+    };
+  }
+
+  /** Tutorial da tela de entrada. */
+  P3.comoObterAcesso = function () {
+    P3.abrirCamada({
+      classe: 'modal-medio', titulo: 'Como obter acesso',
+      html: `<header class="modal-cab"><h2 class="modal-titulo">Como obter acesso</h2>
+          <button type="button" class="btn-icone" data-fechar title="Fechar">${ICON('x', 20)}</button></header>
+        <div class="modal-corpo tutorial">
+          <ol class="passos-instalar">
+            <li>Clique em <b>Fazer login com o Google</b> e entre com o seu <b>e-mail e senha institucionais</b>: <code>seu.usuario@pm.pr.gov.br</code> (a parte antes do @ é a sua, individual).</li>
+            <li>Conclua as etapas de validação que o Google pedir.</li>
+            <li>Na primeira vez, o sistema mostra o formulário <b>Pedir acesso</b>. Preencha <b>nome completo</b>, <b>nome de guerra</b> e a <b>função</b>.</li>
+            <li>Aguarde o Administrador da P/3 liberar. Depois, entre novamente com o mesmo e-mail.</li>
+            <li>No primeiro acesso liberado, leia os <b>Termos de uso</b> e clique em <b>Ciente</b>.</li>
+          </ol>
+          <h3 class="tutorial-sub">Qual função escolher</h3>
+          <ul class="tutorial-funcoes">
+            ${FUNCOES_PEDIDO.map(f => `<li><b>${f.id}</b>: ${esc(f.txt)}</li>`).join('')}
+          </ul>
+        </div>
+        <footer class="modal-rodape"><button type="button" class="btn btn-primario" data-fechar>Entendi</button></footer>`
+    });
+  };
+
   /* ---------- Carga do sistema ---------- */
   const spinner = () => '<span class="spinner"></span>';
   P3.spinner = spinner;
 
+  /* Cópia local dos dados: o sistema abre na hora e atualiza em seguida. Apagada ao sair. [v6.5.3] */
+  const CHAVE_COPIA = 'p3_copia';
+  function lerCopia() {
+    if (API.demo || !API.token) return null;
+    try {
+      const c = JSON.parse(localStorage.getItem(CHAVE_COPIA) || 'null');
+      return c && c.token === API.token && Date.now() - c.quando < 6 * 3600000 ? c.dados : null;
+    } catch (e) { return null; }
+  }
+  function gravarCopia(dados) {
+    if (API.demo || !API.token) return;
+    try { localStorage.setItem(CHAVE_COPIA, JSON.stringify({ token: API.token, quando: Date.now(), dados })); } catch (e) { /* sem espaço: segue sem cópia */ }
+  }
+  P3.apagarCopia = () => { try { localStorage.removeItem(CHAVE_COPIA); } catch (e) {} };
+
+  function sinalAtualizando(sim) {
+    const b = $('[data-atualizando]');
+    if (b) b.hidden = !sim;
+  }
+
   async function carregarSistema() {
     P3.state.tela = 'app';
-    if (!$('.app')) $('#root').innerHTML = esqueleto();
-    try {
-      const dados = await API.call('bootstrap');
-      Object.assign(P3.state, dados);
+    const copia = lerCopia();
+    if (copia) {
+      Object.assign(P3.state, copia);
       montarLayout();
       renderRota();
+      sinalAtualizando(true);
+    } else if (!$('.app')) $('#root').innerHTML = esqueleto();
+    try {
+      const dados = await API.call('bootstrap');
+      gravarCopia(dados);
+      Object.assign(P3.state, dados);
+      if (!copia) montarLayout();
+      else atualizarCabecalhoUsuario();
+      renderRota();
+      sinalAtualizando(false);
+      if (dados.termosPendentes) P3.termosDeUso();
     } catch (e) {
-      if (e.code !== 'SESSAO') P3.telaLogin(e.message);
+      sinalAtualizando(false);
+      if (e.code === 'SESSAO') return;
+      if (copia && e.code === 'REDE') return P3.toast('Sem conexão: mostrando os últimos dados carregados.', 'erro');
+      P3.telaLogin(e.message);
     }
   }
   P3.recarregar = async function (silencioso) {
+    sinalAtualizando(true);
     try {
       const dados = await API.call('bootstrap');
+      gravarCopia(dados);
       Object.assign(P3.state, dados);
       atualizarBadges();
       renderRota();
       if (!silencioso) P3.toast('Dados atualizados.');
     } catch (e) { P3.falha(e); }
+    sinalAtualizando(false);
+  };
+
+  function atualizarCabecalhoUsuario() {
+    const u = P3.state.usuario;
+    $$('[data-nome-usuario]').forEach(el => { el.textContent = P3.nomeExibicao(u); });
+  }
+
+  /** Termos de uso: aparecem no primeiro acesso e só fecham com "Ciente". */
+  P3.termosDeUso = function () {
+    let aceito = false;
+    const c = P3.abrirCamada({
+      classe: 'modal-medio termos', titulo: 'Termos de uso', antesDeFechar: () => aceito,
+      html: `<header class="modal-cab"><div><h2 class="modal-titulo">Termos de uso</h2><span class="num-previsto">Leia antes de usar o sistema</span></div></header>
+        <div class="modal-corpo termos-corpo">
+          <p>Olá, <b>${esc(P3.nomeExibicao(P3.state.usuario))}</b>. O Sistema de Gestão P/3 do 14º BPM é uma ferramenta de <b>uso exclusivamente institucional</b>. Ao continuar, você declara estar ciente de que:</p>
+          <ol>
+            <li>As informações do sistema (demandas, escalas, documentos, anexos e comentários) são de uso interno da Polícia Militar do Paraná e só podem ser usadas em serviço.</li>
+            <li><b>Compartilhar informações do sistema com terceiros</b> (prints, cópias, encaminhamentos ou relatos) sem autorização pode configurar <b>transgressão disciplinar</b>, sem prejuízo de outras responsabilidades legais.</li>
+            <li><b>Todas as ações são registradas</b> (entrada, saída, cadastros, alterações, comentários, anexos e exclusões), com data, hora e usuário, e passam por <b>auditoria</b>.</li>
+            <li>O acesso é <b>pessoal e intransferível</b>. Não compartilhe sua conta nem use o sistema logado com o acesso de outro policial.</li>
+            <li><b>Saia do sistema (Sair) ao término do serviço</b>, principalmente em computadores e celulares compartilhados. Ao sair, os dados guardados no aparelho são apagados.</li>
+            <li>Não instale o aplicativo nem salve arquivos do sistema em aparelhos de terceiros.</li>
+            <li>Mantenha seus dados atualizados e comunique à P/3 qualquer acesso indevido, erro ou suspeita de vazamento pelo e-mail <b>14bpm-p3@pm.pr.gov.br</b> ou pela tela Atualizações.</li>
+          </ol>
+          <p class="texto-3">O aceite fica registrado com data e hora no seu histórico. Detalhes sobre os dados tratados estão na <a href="privacidade.html" target="_blank" rel="noopener" class="link">Política de privacidade</a>.</p>
+        </div>
+        <footer class="modal-rodape"><button type="button" class="btn" onclick="P3.sair()">Sair</button>
+          <button type="button" class="btn btn-primario" id="termos-ok">${ICON('check', 16)} Ciente</button></footer>`
+    });
+    $('#termos-ok', c.el).onclick = async () => {
+      const b = $('#termos-ok', c.el);
+      b.disabled = true; b.innerHTML = spinner() + ' Registrando…';
+      try {
+        await API.call('termos.aceitar');
+        aceito = true; P3.state.termosPendentes = false;
+        gravarCopia(Object.assign({}, lerCopia() || {}, { termosPendentes: false }));
+        c.fechar();
+      } catch (e) { b.disabled = false; b.innerHTML = ICON('check', 16) + ' Ciente'; P3.falha(e); }
+    };
   };
 
   function esqueleto() {
@@ -351,14 +536,14 @@
     $('#root').innerHTML = `
       <div class="app">
         <aside class="sidebar">
-          <div class="marca">${LOGO(34)}<div><strong>Gestão P/3</strong><span>14º BPM</span></div></div>
+          <div class="marca">${BRASAO(46)}<div><strong>Gestão P/3</strong><span>14º BPM</span></div></div>
           <nav class="nav">
             ${grupos.map(g => `<div class="nav-grupo">${g}</div>` + nav.filter(n => n.grupo === g).map(n => itemNav(n)).join('')).join('')}
           </nav>
           <div class="sidebar-rodape">
             <div class="usuario-card">
               ${P3.avatar(u, 34)}
-              <div class="usuario-info"><strong>${esc(u.nome)}</strong><span>${esc(u.perfil)}</span></div>
+              <div class="usuario-info"><strong data-nome-usuario>${esc(P3.nomeExibicao(u))}</strong><span>${esc(u.perfil)}</span></div>
               <button class="btn-icone" onclick="P3.alternarTema()" title="Alternar tema" data-tema-ico>${ICON(escuro ? 'sol' : 'lua', 18)}</button>
               <button class="btn-icone" onclick="P3.sair()" title="Sair">${ICON('sair', 18)}</button>
             </div>
@@ -368,9 +553,10 @@
 
         <div class="principal">
           <header class="topo">
-            <div class="topo-marca">${LOGO(28)}</div>
+            <div class="topo-marca">${BRASAO(34)}</div>
             <div class="topo-titulo"><h1 id="titulo"></h1><p id="subtitulo"></p></div>
             <div class="topo-acoes" id="acoes"></div>
+            <span class="atualizando" data-atualizando hidden>${spinner()} atualizando…</span>
             <button class="btn-icone so-desktop" onclick="P3.recarregar()" title="Atualizar dados">${ICON('atualizar', 18)}</button>
             ${gestor ? `<button class="btn btn-primario so-desktop" onclick="P3.novaDemanda()">${ICON('plus', 16)} Nova demanda</button>` : ''}
             <button class="topo-avatar so-mobile" onclick="P3.abrirMais()">${P3.avatar(u, 32)}</button>
@@ -434,7 +620,7 @@
     const c = P3.abrirCamada({
       tipo: 'painel', classe: 'folha', titulo: 'Menu',
       html: `<div class="folha-alca"></div>
-        <div class="folha-usuario">${P3.avatar(u, 44)}<div><strong>${esc(u.nome)}</strong><span>${esc(u.email)} · ${esc(u.perfil)}</span></div></div>
+        <div class="folha-usuario">${P3.avatar(u, 44)}<div><strong>${esc(P3.nomeExibicao(u))}</strong><span>${esc(u.nome)} · ${esc(u.perfil)}</span><span>${esc(u.email)}</span></div></div>
         <nav class="folha-nav">${P3.navPermitida().map(n => itemNav(n, n.id === rotaAtual())).join('')}</nav>
         <div class="folha-acoes">
           <button class="btn" onclick="P3.recarregar()">${ICON('atualizar', 16)} Atualizar</button>
@@ -481,16 +667,20 @@
   /* ---------- Sair ---------- */
   P3.sair = async function () {
     try { await API.call('logout'); } catch (e) { /* sessão pode já ter expirado */ }
+    P3.apagarCopia();
     API.setToken(null);
     if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
-    pilha.slice().forEach(c => c.fechar());
+    pilha.splice(0).forEach(c => c.el.remove());
+    document.body.classList.remove('travado');
     history.replaceState(null, '', location.pathname + location.search);
     P3.state = {};
     P3.telaLogin();
   };
 
   window.addEventListener('p3:sessao-expirada', ev => {
-    pilha.slice().forEach(c => c.fechar());
+    P3.apagarCopia();
+    pilha.splice(0).forEach(c => c.el.remove());
+    document.body.classList.remove('travado');
     P3.state = {};
     P3.telaLogin(ev.detail || 'Sua sessão expirou. Entre novamente.');
   });

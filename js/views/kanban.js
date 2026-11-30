@@ -12,10 +12,10 @@
 
   const diaMais = n => { const d = new Date(); d.setDate(d.getDate() + n); return P3.ymd(d); };
   /** Sobrestado: ainda não concluída e o evento começa daqui a mais de 60 dias. */
-  const sobrestada = d => !d.Arquivado && !P3.concluida(d) && String(d.Data_Inicio).slice(0, 10) > diaMais(DIAS_SOBRESTADO);
+  const sobrestada = d => !d.Arquivado && !P3.concluida(d) && P3.primeiraData(d).slice(0, 10) > diaMais(DIAS_SOBRESTADO);
   /** Encerrada há mais de 30 dias e ainda não arquivada. */
   P3.encerradasAntigas = () => (P3.state.demandas || []).filter(d => !d.Arquivado && !d.Excluido && d.Data_Inicio &&
-    String(d.Data_Fim || d.Data_Inicio).slice(0, 10) < diaMais(-DIAS_ARQUIVAR));
+    P3.ultimaData(d).slice(0, 10) < diaMais(-DIAS_ARQUIVAR));
   const compacto = d => tamCartao[d.ID] ? tamCartao[d.ID] === 'min' : F.compacto;
 
   const ORDENS = {
@@ -67,10 +67,10 @@
         <button class="cartao-tam" data-tam title="${min ? 'Ampliar este cartão' : 'Minimizar este cartão'}" aria-label="${min ? 'Ampliar' : 'Minimizar'}">${ICON(min ? 'expandir' : 'minimizar', 14)}</button>
       </div>
       <h3>${esc(d.Assunto)}</h3>
-      ${noSobrestado ? `<div class="cartao-sob"><span class="status-ponto" style="--c:${esc(col.cor || '#999')}"></span>${esc(col.nome || '')}<span class="texto-3">· em ${P3.diasAte(d.Data_Inicio)} dias</span></div>` : ''}
+      ${noSobrestado ? `<div class="cartao-sob"><span class="status-ponto" style="--c:${esc(col.cor || '#999')}"></span>${esc(col.nome || '')}<span class="texto-3">· em ${P3.diasAte(P3.primeiraData(d))} dias</span></div>` : ''}
       ${min ? '' : `
       <div class="cartao-meta">
-        <span>${ICON('relogio', 14)} ${esc(P3.fmtPeriodo(d.Data_Inicio, d.Data_Fim))}</span>
+        <span>${ICON('relogio', 14)} ${esc(P3.fmtPeriodo(d.Data_Inicio, d.Data_Fim))}${P3.datasExtras(d).length ? ` <b class="cartao-datas" title="Dias não corridos">+${P3.datasExtras(d).length} ${P3.datasExtras(d).length === 1 ? 'dia' : 'dias'}</b>` : ''}</span>
         ${d.Local ? `<span>${ICON('local', 14)} ${esc(d.Local)}</span>` : ''}
       </div>
       ${etqs.length ? `<div class="cartao-etqs">${etqs.map(P3.chipEtiqueta).join('')}</div>` : ''}
@@ -151,7 +151,7 @@
 
   /** Arquivar de uma vez as demandas cujo evento terminou há mais de 30 dias. */
   function arquivarAntigas(el) {
-    const lista = P3.encerradasAntigas().sort((a, b) => String(a.Data_Fim).localeCompare(String(b.Data_Fim)));
+    const lista = P3.encerradasAntigas().sort((a, b) => P3.ultimaData(a).localeCompare(P3.ultimaData(b)));
     let enviando = false;
     const c = P3.abrirCamada({
       classe: 'modal-medio', titulo: 'Arquivar demandas encerradas', antesDeFechar: () => !enviando,
@@ -164,7 +164,7 @@
             const col = P3.coluna(d.ID_Coluna) || {};
             return `<label class="arq-item"><input type="checkbox" value="${esc(d.ID)}" checked>
               <span class="num">${esc(d.Numero_Sequencial)}</span>
-              <span class="arq-item-corpo"><strong>${esc(d.Assunto)}</strong><span class="texto-3">Terminou em ${esc(P3.fmtData(String(d.Data_Fim || d.Data_Inicio).slice(0, 10)))}</span></span>
+              <span class="arq-item-corpo"><strong>${esc(d.Assunto)}</strong><span class="texto-3">Terminou em ${esc(P3.fmtData(P3.ultimaData(d).slice(0, 10)))}</span></span>
               <span class="arq-col${col.conclusao ? '' : ' aberta'}" title="${col.conclusao ? '' : 'Ainda não está na coluna de conclusão'}"><span class="status-ponto" style="--c:${esc(col.cor || '#999')}"></span>${esc(col.nome || '')}</span></label>`;
           }).join('')}</div>
           <p class="texto-3 nota-icone">${ICON('arquivo', 14)} Arquivadas saem do Kanban e da Agenda, mas continuam nos Relatórios (opção "incluir arquivadas"), na Numeração e podem ser restauradas.</p>
@@ -218,7 +218,7 @@
     pop.innerHTML = `
       <label class="campo"><span>Tipo de evento</span>
         <select id="f-tipo"><option value="">Todos</option>${P3.state.tipos.map(t => `<option${F.tipo === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
-      <div class="campo"><span>Etiquetas</span>
+      <div class="campo"><span>Tipo de Equipes/Unidades</span>
         <div class="chips-escolha">${P3.etiquetasAtivas().map(e => `
           <label class="chip-check"><input type="checkbox" value="${esc(e.id)}"${F.etiquetas.includes(e.id) ? ' checked' : ''}><i style="background:${esc(e.cor)}"></i>${esc(e.nome)}</label>`).join('')}</div></div>
       <label class="interruptor"><input type="checkbox" id="f-arq"${F.arquivados ? ' checked' : ''}><span></span>Mostrar arquivadas</label>

@@ -1147,3 +1147,78 @@ button.doc-cat:hover { color: var(--destaque); }
 .fm-sub { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--texto-2); }
 .fm-anexos-salvos { margin-bottom: 14px; }
 .fm-anexos-salvos .anexos-lista { border: 1px solid var(--borda); border-radius: 10px; padding: 4px 8px; }
+
+/* ===================== v6.5.3 ===================== */
+/* Brasão do 14º BPM (menu lateral, topo do celular e entrada) */
+.brasao { display: block; object-fit: contain; flex-shrink: 0; }
+.marca .brasao { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .12)); }
+.login-brasao { margin-bottom: 12px; }
+.login-brasao .brasao { filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .15)); }
+.login-links { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; align-items: center; }
+.login-links .link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; border: 0; background: none; cursor: pointer; padding: 2px 0; font-family: inherit; }
+.login-nota { margin-top: 22px; }
+.atualizando { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texto-3); white-space: nowrap; }
+.atualizando .spinner { width: 12px; height: 12px; }
+
+/* Pedido de acesso */
+.pedido { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 12px; padding: 20px; border: 1px solid var(--borda); border-radius: var(--raio-g); background: var(--superficie); }
+.pedido-cab { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.pedido-cab h2 { font-size: 17px; }
+.pedido-cab .pendente-email { margin: 0; }
+.pedido-funcoes { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.pedido-funcoes legend { font-size: 12.5px; font-weight: 600; color: var(--texto-2); margin-bottom: 6px; padding: 0; }
+.pedido-funcao { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 10px; cursor: pointer; }
+.pedido-funcao:has(input:checked) { border-color: var(--destaque); background: var(--destaque-suave); }
+.pedido-funcao input { width: 16px; height: 16px; min-height: 0; flex: none; padding: 0; margin: 3px 0 0; box-shadow: none; accent-color: var(--destaque); }
+.pedido-funcao strong { display: block; font-size: 14px; }
+.pedido-funcao small { display: block; font-size: 12.5px; color: var(--texto-2); line-height: 1.45; }
+.pedido-nota { margin: 0; font-size: 12.5px; }
+.tutorial .passos-instalar code { font-family: var(--mono); font-size: 12.5px; background: var(--superficie-2); padding: 1px 6px; border-radius: 5px; }
+.tutorial-sub { font-size: 14px; margin: 18px 0 6px; }
+.tutorial-funcoes { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; font-size: 13.5px; }
+
+/* Termos de uso */
+.termos-corpo { font-size: 14px; line-height: 1.6; }
+.termos-corpo p { margin: 0 0 10px; }
+.termos-corpo ol { margin: 0 0 12px; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.termos .modal-cab { border-bottom: 3px solid var(--destaque); }
+
+/* Dias não corridos */
+.fm-extras { border: 1px dashed var(--borda-forte, var(--borda)); border-radius: 10px; padding: 12px; margin: 4px 0 14px; display: flex; flex-direction: column; gap: 10px; }
+.fm-extras-cab { display: flex; flex-direction: column; gap: 2px; }
+.fm-extras-cab strong { font-size: 13.5px; }
+.fm-extras-cab .texto-3 { font-size: 12.5px; line-height: 1.45; }
+#fm-extras-lista { display: flex; flex-direction: column; gap: 8px; }
+#fm-extras-lista:empty { display: none; }
+.fm-extra { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 36px; gap: 8px; align-items: end; }
+.fm-extra .campo { margin: 0; }
+.fm-extra .btn-icone { margin-bottom: 4px; }
+.fm-extra-nota { grid-column: 1 / -1; margin-top: -4px; color: var(--destaque); }
+.fm-extras > .btn { align-self: flex-start; }
+.cartao-datas { font-weight: 600; font-size: 11.5px; color: var(--destaque); margin-left: 2px; }
+.det-datas { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; }
+.det-datas b { font-weight: 600; text-transform: capitalize; }
+
+/* Administração */
+.grade-novo-4 { grid-template-columns: 1.3fr 1.3fr 1fr 170px auto; }
+.usuario-linha { grid-template-columns: 36px minmax(0, 1.5fr) minmax(0, 1fr) 32px 32px 150px 110px; }
+.usuario-dados span { display: block; }
+.usuario-dados strong .selo { margin-left: 4px; vertical-align: 1px; }
+.solicitacao-acoes { flex-wrap: wrap; align-items: center; }
+.sol-perfil { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; }
+.sol-perfil .select-compacto { flex: 1; }
+.solicitacao-acoes > .btn { flex: 1; justify-content: center; }
+.hist-busca { margin-bottom: 12px; width: 100%; }
+.num-col { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 768px) {
+  .grade-novo-4 { grid-template-columns: 1fr; }
+  .usuario-linha { grid-template-columns: 36px minmax(0, 1fr) 32px 32px; row-gap: 8px; }
+  .usuario-linha .usuario-acesso { grid-column: 2 / -1; }
+  .usuario-linha .select-compacto, .usuario-linha .interruptor { grid-column: span 2; }
+  .solicitacao-acoes { flex-wrap: wrap; }
+  .sol-perfil { width: 100%; }
+  .fm-extra { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; }
+  .fm-extra .campo:first-child { grid-column: 1 / -1; }
+  .topo-marca .brasao { height: 32px; width: auto; }
+  .atualizando { display: none; }
+}

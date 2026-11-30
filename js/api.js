@@ -3,6 +3,19 @@
   const cfg = window.P3_CONFIG;
   const DEMO = !cfg.API_URL || new URLSearchParams(location.search).has('demo');
   const CHAVE = 'p3_sessao';
+  const CHAVE_TEMPOS = 'p3_tempos';
+
+  /** Guarda no navegador o tempo de cada ação (o que o usuário sente) e o tempo do servidor. [v6.5.3] */
+  function medir(acao, total, servidor) {
+    if (!acao || acao === 'desempenho.dados') return;
+    try {
+      const m = JSON.parse(localStorage.getItem(CHAVE_TEMPOS) || '{}');
+      const x = m[acao] || [0, 0, 0, 0];
+      x[0]++; x[1] += total; x[2] = Math.max(x[2], total); x[3] += servidor || 0;
+      m[acao] = x;
+      localStorage.setItem(CHAVE_TEMPOS, JSON.stringify(m));
+    } catch (e) { /* medição nunca atrapalha */ }
+  }
 
   function lerToken() {
     try { return localStorage.getItem(CHAVE); } catch (e) { return null; }
@@ -18,8 +31,18 @@
       try { t ? localStorage.setItem(CHAVE, t) : localStorage.removeItem(CHAVE); } catch (e) {}
     },
 
+    temposNavegador() {
+      try { return JSON.parse(localStorage.getItem(CHAVE_TEMPOS) || '{}'); } catch (e) { return {}; }
+    },
+    zerarTempos() { try { localStorage.removeItem(CHAVE_TEMPOS); } catch (e) {} },
+
     async call(action, data) {
-      if (DEMO) return window.P3_MOCK.call(action, data || {}, this.token);
+      const t0 = performance.now();
+      if (DEMO) {
+        const r = await window.P3_MOCK.call(action, data || {}, this.token);
+        medir(action, Math.round(performance.now() - t0), 0);
+        return r;
+      }
 
       let resp;
       try {
@@ -38,6 +61,7 @@
         throw Object.assign(new Error('Resposta inválida do servidor. Confira a API_URL em js/config.js.'), { code: 'RESPOSTA' });
       }
 
+      medir(action, Math.round(performance.now() - t0), json.ms);
       if (!json.ok) {
         const err = Object.assign(new Error(json.erro || 'Erro inesperado.'), { code: json.code });
         if (json.code === 'SESSAO') {

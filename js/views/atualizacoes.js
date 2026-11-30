@@ -5,6 +5,16 @@
   const COR_STATUS = { 'Aberto': 'selo-ambar', 'Em Análise': 'selo-indigo', 'Resolvido': 'selo-verde' };
 
   const VERSOES = [
+    { v: '6.5.3', data: 'Novembro/2026', itens: [
+      'Sistema mais rápido: dados em cache no servidor e abertura instantânea com a última cópia dos dados',
+      'Sincronização com o Google Agenda desligada (o sistema já tem a própria Agenda)',
+      'Dias não corridos: uma demanda pode acontecer em várias datas, cada uma com o seu horário',
+      'Consultor: vê as demandas de 7 dias atrás até 7 dias à frente; o período completo fica no cartão',
+      'Pedido de acesso com nome completo, nome de guerra e função; o Administrador confirma ou ajusta',
+      'Termos de uso no primeiro acesso e saudação pelo nome de guerra',
+      'Histórico individual de cada usuário (últimas 500 ações) e medição de desempenho na Administração',
+      '“Etiquetas” passam a se chamar “Tipo de Equipes/Unidades”',
+      'Brasão do 14º BPM no menu e na tela de entrada; tutorial de acesso e de solicitação de policiamento'] },
     { v: '6.5.2', data: 'Novembro/2026', itens: [
       'Editar demanda mostra os anexos já salvos (abrir, liberar ao Consultor, excluir) e impede anexar o mesmo arquivo duas vezes',
       'Instalar como aplicativo no celular (Android e iPhone) e no computador, com o ícone P3',

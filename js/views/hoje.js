@@ -6,10 +6,6 @@
     return (P3.state.demandas || []).filter(d => !d.Arquivado && !d.Excluido);
   }
 
-  function noDia(d, ymd) {
-    const ini = String(d.Data_Inicio).slice(0, 10), fim = String(d.Data_Fim || d.Data_Inicio).slice(0, 10);
-    return ini <= ymd && ymd <= fim;
-  }
 
   function linhaEvento(d) {
     const col = P3.coluna(d.ID_Coluna) || {};
@@ -43,13 +39,16 @@
     const hoje = P3.hojeYmd(), lista = ativas(), out = [];
     const amanha = P3.ymd(new Date(Date.now() + 86400000));
 
-    // 1. Conflito no estande de tiro (instruções futuras na mesma faixa de datas)
-    const est = lista.filter(d => d.Estande_Tiro && String(d.Data_Fim || d.Data_Inicio).slice(0, 10) >= hoje);
+    // 1. Conflito no estande de tiro (instruções futuras no mesmo dia, inclusive dias não corridos)
+    const est = [];
+    lista.filter(d => d.Estande_Tiro).forEach(d => P3.ocorrencias(d).forEach(o => {
+      if (o.f.slice(0, 10) >= hoje) est.push({ d, i: o.i.slice(0, 10), f: o.f.slice(0, 10) });
+    }));
     const vistos = {};
-    est.forEach(a => est.forEach(b => {
+    est.forEach(x => est.forEach(y => {
+      const a = x.d, b = y.d;
       if (a.ID >= b.ID) return;
-      const ai = String(a.Data_Inicio).slice(0, 10), af = String(a.Data_Fim).slice(0, 10);
-      const bi = String(b.Data_Inicio).slice(0, 10), bf = String(b.Data_Fim).slice(0, 10);
+      const ai = x.i, af = x.f, bi = y.i, bf = y.f;
       if (ai <= bf && bi <= af && !vistos[a.ID + b.ID]) {
         vistos[a.ID + b.ID] = 1;
         out.push({ nivel: 'perigo', ico: 'alvo', titulo: 'Conflito no estande de tiro',
@@ -64,7 +63,7 @@
       texto: venc.slice(0, 3).map(d => `${d.Numero_Sequencial} — ${d.Assunto}`).join(' · ') + (venc.length > 3 ? ' …' : ''), abrir: venc.length === 1 ? venc[0].ID : null, link: venc.length > 1 ? '#/kanban' : null });
 
     // 3. Eventos de hoje/amanhã que ainda não foram concluídos
-    const proximas = abertas.filter(d => { const i = String(d.Data_Inicio).slice(0, 10); return i === hoje || i === amanha; });
+    const proximas = abertas.map(d => P3.comecaEm(d, hoje) || P3.comecaEm(d, amanha)).filter(Boolean);
     proximas.forEach(d => out.push({ nivel: 'atencao', ico: 'relogio', titulo: `Evento ${String(d.Data_Inicio).slice(0, 10) === hoje ? 'hoje' : 'amanhã'} ainda em aberto`,
       texto: `${d.Numero_Sequencial} — ${d.Assunto} (${P3.fmtPeriodo(d.Data_Inicio, d.Data_Fim)}) · ${(P3.coluna(d.ID_Coluna) || {}).nome || ''}`, abrir: d.ID }));
 
@@ -82,17 +81,13 @@
   };
 
   P3.views.hoje = function (el) {
-    const u = P3.state.usuario;
     const agora = new Date();
-    const hora = agora.getHours();
-    const saud = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
-    const primeiro = String(u.nome || '').replace(/^(\d+º\s*)?(Sd|Cb|Sgt|Ten|Cap|Maj|Cel)\.?\s+/i, '').split(' ')[0];
-    P3.definirTitulo(`${saud}, ${primeiro}`, P3.diaExtenso(agora));
+    P3.definirTitulo(P3.saudacao(), P3.diaExtenso(agora));
 
     const hoje = P3.hojeYmd();
     const lista = ativas();
     const abertas = lista.filter(d => !P3.concluida(d));
-    const deHoje = lista.filter(d => noDia(d, hoje)).sort((a, b) => a.Data_Inicio < b.Data_Inicio ? -1 : 1);
+    const deHoje = lista.map(d => P3.naDia(d, hoje)).filter(Boolean).sort((a, b) => a.Data_Inicio < b.Data_Inicio ? -1 : 1);
     const prazos = abertas.filter(d => d.Prazo && P3.diasAte(d.Prazo) <= 3).sort((a, b) => a.Prazo < b.Prazo ? -1 : 1);
     const mes = hoje.slice(0, 7);
     const recebidasMes = (P3.state.demandas || []).filter(d => String(d.Data_Recebimento).slice(0, 7) === mes).length;
@@ -101,7 +96,7 @@
     for (let i = 1; i <= 7; i++) {
       const d = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + i);
       const ymd = P3.ymd(d);
-      const evs = lista.filter(x => String(x.Data_Inicio).slice(0, 10) === ymd);
+      const evs = lista.map(x => P3.comecaEm(x, ymd)).filter(Boolean);
       if (evs.length) proximos.push({ d, evs });
     }
 

@@ -62,25 +62,32 @@
     { Origem: 'Secretaria de Turismo', Assunto: 'Páscoa nas Cataratas', Tipo_Evento: 'Policiamento Ordinário', Modalidades: 'etq_5', Local: 'Parque Nacional do Iguaçu', Data_Inicio: dia(120, 8, 0), Data_Fim: dia(120, 18, 0), ID_Coluna: 'col_1' },
     { Origem: 'Comando do 14º BPM', Assunto: 'Formatura alusiva ao aniversário da PMPR', Tipo_Evento: 'Policiamento Ordinário', Modalidades: '', Local: 'Pátio do 14º BPM', Data_Inicio: dia(0, 8, 0), Data_Fim: dia(0, 10, 0), ID_Coluna: 'col_3' },
     { Origem: 'Receita Federal', Assunto: 'Apoio à fiscalização aduaneira', Tipo_Evento: 'Operação Policial', Modalidades: 'etq_2', Local: 'Ponte da Amizade', Data_Inicio: dia(2, 6, 0), Data_Fim: dia(2, 14, 0), ID_Coluna: 'col_3' },
-    { Origem: 'Prefeitura de Foz do Iguaçu', Assunto: 'Feira do Produtor — Natal', Tipo_Evento: 'Policiamento Ordinário', Modalidades: 'etq_1', Local: 'Praça da Paz', Data_Inicio: dia(6, 16, 0), Data_Fim: dia(6, 22, 0), ID_Coluna: 'col_3' }
+    { Origem: 'Prefeitura de Foz do Iguaçu', Assunto: 'Feira do Produtor — Natal', Tipo_Evento: 'Policiamento Ordinário', Modalidades: 'etq_1', Local: 'Praça da Paz', Data_Inicio: dia(6, 16, 0), Data_Fim: dia(6, 22, 0), ID_Coluna: 'col_3' },
+    // v6.5.3: dias não corridos e operação longa
+    { Origem: 'Detran-PR', Assunto: 'Operação Trânsito Seguro — Lei Seca', Tipo_Evento: 'Operação Policial', Modalidades: 'etq_4', Local: 'Av. das Cataratas', Data_Inicio: dia(1, 22, 0), Data_Fim: dia(2, 3, 0), ID_Coluna: 'col_3',
+      Datas_Extras: JSON.stringify([{ i: dia(4) + 'T20:00', f: dia(5) + 'T02:00' }, { i: dia(9) + 'T22:00', f: dia(10) + 'T03:00' }, { i: dia(16) + 'T18:00', f: dia(16) + 'T23:00' }]) },
+    { Origem: '5º CRPM', Assunto: 'Operação Fronteira Integrada (30 dias)', Tipo_Evento: 'Operação Policial', Modalidades: 'etq_2,etq_3', Local: 'Região de fronteira', Data_Inicio: dia(-14, 6, 0), Data_Fim: dia(16, 18, 0), ID_Coluna: 'col_3' }
   ].forEach(o => demandas.push(D(o)));
 
   const usuariosDemo = [
-    { email: 'jeferson.delogo@gmail.com', nome: 'Jeferson Delogo', perfil: 'Administrador', ativo: true, foto: '', ultimoAcesso: dia(0, 7, 42), criadoEm: dia(-30, 10, 0) },
-    { email: 'sgt.andrade@gmail.com', nome: 'Sgt. Andrade', perfil: 'Operador', ativo: true, foto: '', ultimoAcesso: dia(-1, 16, 5), criadoEm: dia(-28, 10, 0) },
-    { email: 'cb.ribeiro@gmail.com', nome: 'Cb. Ribeiro', perfil: 'Operador', ativo: true, foto: '', ultimoAcesso: dia(-2, 9, 30), criadoEm: dia(-25, 10, 0) },
-    { email: 'adjunto.cpu@gmail.com', nome: 'Adjunto CPU', perfil: 'Consultor', ativo: true, foto: '', ultimoAcesso: dia(0, 6, 15), criadoEm: dia(-20, 10, 0) },
-    { email: 'sd.martins@gmail.com', nome: 'Sd. Martins', perfil: 'Consultor', ativo: false, foto: '', ultimoAcesso: dia(-40, 8, 0), criadoEm: dia(-60, 10, 0) }
+    { email: 'jeferson.delogo@pm.pr.gov.br', nome: 'Jeferson Delogo', nomeGuerra: 'Delogo', perfil: 'Administrador', ativo: true, ultimoAcesso: dia(0, 7, 42), criadoEm: dia(-30, 10, 0), termosEm: dia(-30, 10, 5) },
+    { email: 'marcos.andrade@pm.pr.gov.br', nome: 'Marcos Paulo Andrade', nomeGuerra: 'Andrade', perfil: 'Operador', ativo: true, ultimoAcesso: dia(-1, 16, 5), criadoEm: dia(-28, 10, 0), termosEm: dia(-28, 10, 9) },
+    { email: 'lucas.ribeiro@pm.pr.gov.br', nome: 'Lucas Ribeiro da Costa', nomeGuerra: '', perfil: 'Operador', ativo: true, ultimoAcesso: dia(-2, 9, 30), criadoEm: dia(-25, 10, 0), termosEm: '' },
+    { email: 'carlos.silva@pm.pr.gov.br', nome: 'Carlos Eduardo Silva', nomeGuerra: 'Silva', perfil: 'Consultor', ativo: true, ultimoAcesso: dia(0, 6, 15), criadoEm: dia(-20, 10, 0), termosEm: '' },
+    { email: 'sd.martins@pm.pr.gov.br', nome: 'Pedro Martins', nomeGuerra: 'Martins', perfil: 'Consultor', ativo: false, ultimoAcesso: dia(-40, 8, 0), criadoEm: dia(-60, 10, 0), termosEm: dia(-60, 10, 2) }
   ];
   let solicitacoes = [
-    { email: 'sd.oliveira@gmail.com', nome: 'Rafael Oliveira', foto: '', dataHora: dia(0, 8, 3) },
-    { email: 'cb.souza@gmail.com', nome: 'Marina Souza', foto: '', dataHora: dia(-1, 19, 40) }
+    { email: 'rafael.oliveira@pm.pr.gov.br', nome: 'Rafael Oliveira Santos', nomeGuerra: 'Oliveira', perfilSolicitado: 'Consultor', dataHora: dia(0, 8, 3) },
+    { email: 'marina.souza@pm.pr.gov.br', nome: 'Marina Souza Lima', nomeGuerra: 'Souza', perfilSolicitado: 'Operador', dataHora: dia(-1, 19, 40) }
   ];
   const auditoria = [
-    { dataHora: dia(0, 7, 50), usuario: 'jeferson.delogo@gmail.com', acao: 'Moveu demanda', resumo: '002/' + ano + ': Recebido → Em Andamento' },
-    { dataHora: dia(0, 7, 42), usuario: 'jeferson.delogo@gmail.com', acao: 'Login', resumo: 'Perfil Administrador' },
-    { dataHora: dia(-1, 16, 10), usuario: 'sgt.andrade@gmail.com', acao: 'Criou demanda', resumo: '010/' + ano + ' — Palestra de segurança no campus' },
-    { dataHora: dia(-1, 15, 2), usuario: 'sgt.andrade@gmail.com', acao: 'Editou demanda', resumo: '004/' + ano + ': Local, Efetivo' }
+    { dataHora: dia(0, 7, 50), usuario: 'jeferson.delogo@pm.pr.gov.br', acao: 'Moveu demanda', resumo: '002/' + ano + ': Recebido → Em Andamento' },
+    { dataHora: dia(0, 7, 42), usuario: 'jeferson.delogo@pm.pr.gov.br', acao: 'Login', resumo: 'Perfil Administrador' },
+    { dataHora: dia(-1, 17, 30), usuario: 'marcos.andrade@pm.pr.gov.br', acao: 'Logout', resumo: '' },
+    { dataHora: dia(-1, 16, 40), usuario: 'marcos.andrade@pm.pr.gov.br', acao: 'Comentou', resumo: '004/' + ano + ': Efetivo confirmado com a 1ª Cia.' },
+    { dataHora: dia(-1, 16, 10), usuario: 'marcos.andrade@pm.pr.gov.br', acao: 'Criou demanda', resumo: '010/' + ano + ' — Palestra de segurança no campus' },
+    { dataHora: dia(-1, 15, 2), usuario: 'marcos.andrade@pm.pr.gov.br', acao: 'Editou demanda', resumo: '004/' + ano + ': Local, Efetivo' },
+    { dataHora: dia(-1, 14, 58), usuario: 'marcos.andrade@pm.pr.gov.br', acao: 'Login', resumo: 'Perfil Operador' }
   ];
 
   let sessao = null;
@@ -101,13 +108,14 @@
   function listarCol() {
     return clone(colunas.map(c => ({ ...c, ativa: c.ativa !== false, qtd: demandas.filter(d => !d.Excluido && d.ID_Coluna === c.id).length })));
   }
-  function adminDados() { return clone({ usuarios: usuariosDemo, solicitacoes, auditoria }); }
+  function adminDados() { return clone({ usuarios: usuariosDemo, solicitacoes, auditoria: auditoria.slice(0, 200) }); }
+  const termosAceitos = {};
   function log(acao, resumo) { auditoria.unshift({ dataHora: dia(0, new Date().getHours(), new Date().getMinutes()), usuario: sessao.email, acao, resumo }); }
 
   const PERFIS_DEMO = {
-    Administrador: { email: 'jeferson.delogo@gmail.com', nome: 'Jeferson Delogo', perfil: 'Administrador', foto: '' },
-    Operador: { email: 'sgt.andrade@gmail.com', nome: 'Sgt. Andrade', perfil: 'Operador', foto: '' },
-    Consultor: { email: 'adjunto.cpu@gmail.com', nome: 'Adjunto CPU', perfil: 'Consultor', foto: '' }
+    Administrador: { email: 'jeferson.delogo@pm.pr.gov.br', nome: 'Jeferson Delogo', nomeGuerra: 'Delogo', perfil: 'Administrador' },
+    Operador: { email: 'marcos.andrade@pm.pr.gov.br', nome: 'Marcos Paulo Andrade', nomeGuerra: 'Andrade', perfil: 'Operador' },
+    Consultor: { email: 'carlos.silva@pm.pr.gov.br', nome: 'Carlos Eduardo Silva', nomeGuerra: 'Silva', perfil: 'Consultor' }
   };
 
 
@@ -152,7 +160,14 @@
   novoAnexo(idDe('Blitz'), 'Oficio_149-2026_Detran.pdf', false); novoAnexo(idDe('Blitz'), 'Relatorio_final_blitz.pdf', true);
   novoAnexo(idDe('Corrida'), 'Oficio_107-2026_Prefeitura.pdf', false); novoAnexo(idDe('Corrida'), 'Mapa_do_percurso.pdf', false);
   const sem = o => { const c = Object.assign({}, o); delete c.arq; return c; };
-  const visivelCons = d => d && d.ID_Coluna === 'col_3' && !d.Arquivado && !d.Excluido && d.Tipo_Evento !== 'Reunião';
+  /** Janela do Consultor: algum dia entre hoje − 7 e hoje + 7 (inclui dias não corridos). */
+  const naJanela = d => {
+    const a = dia(-7), b = dia(7);
+    let extras = [];
+    try { extras = JSON.parse(d.Datas_Extras || '[]'); } catch (e) { extras = []; }
+    return [{ i: d.Data_Inicio, f: d.Data_Fim || d.Data_Inicio }].concat(extras).some(o => String(o.i).slice(0, 10) <= b && String(o.f).slice(0, 10) >= a);
+  };
+  const visivelCons = d => d && d.ID_Coluna === 'col_3' && !d.Arquivado && !d.Excluido && d.Tipo_Evento !== 'Reunião' && naJanela(d);
   const listaAnexos = (idDem) => anexos.filter(a => a.idDemanda === idDem && (sessao.perfil !== 'Consultor' || a.visivel)).map(sem);
   const exigirGestor = () => { if (sessao.perfil === 'Consultor') throw erro('Sem permissão.', 'PERMISSAO'); };
   const CATS_ESC = ['Ordinária', 'Extrajornada', 'Grupo tático', 'Evento específico', 'Outra'];
@@ -190,20 +205,38 @@
 
   const rotas = {
     login(d) {
-      sessao = PERFIS_DEMO[d.perfil] || PERFIS_DEMO.Administrador;
+      sessao = clone(PERFIS_DEMO[d.perfil] || PERFIS_DEMO.Administrador);
+      const u = usuariosDemo.find(x => x.email === sessao.email);
+      if (u) { sessao.nome = u.nome; sessao.nomeGuerra = u.nomeGuerra; }
+      log('Login', 'Perfil ' + sessao.perfil);
       return { autorizado: true, token: 'demo', usuario: sessao };
     },
-    logout() { sessao = null; return true; },
+    logout() { if (sessao) log('Logout', ''); sessao = null; return true; },
+    'acesso.solicitar'(d) {
+      if (String(d.nome || '').trim().split(/\s+/).length < 2) throw erro('Informe o nome completo.');
+      solicitacoes.unshift({ email: 'novo.policial@pm.pr.gov.br', nome: d.nome, nomeGuerra: d.nomeGuerra, perfilSolicitado: d.perfil, dataHora: dia(0, new Date().getHours(), new Date().getMinutes()) });
+      return { autorizado: false, motivo: 'pendente', email: 'novo.policial@pm.pr.gov.br' };
+    },
+    'termos.aceitar'() { termosAceitos[sessao.email] = true; log('Aceitou os termos de uso', ''); return true; },
+    'usuario.historico'(d) {
+      if (sessao.perfil !== 'Administrador') throw erro('Seu perfil não tem permissão para esta ação.', 'PERMISSAO');
+      const l = auditoria.filter(a => a.usuario === d.email);
+      return clone({ total: l.length, acoes: l.slice(0, 500).map(a => ({ dataHora: a.dataHora, acao: a.acao, resumo: a.resumo })) });
+    },
+    'desempenho.dados'() {
+      return { desde: dia(0, 8, 0), acoes: [{ acao: 'bootstrap', chamadas: 42, media: 1180, max: 2900 }, { acao: 'demanda.salvar', chamadas: 9, media: 820, max: 1400 }, { acao: 'demanda.mover', chamadas: 15, media: 610, max: 980 }, { acao: 'login', chamadas: 6, media: 540, max: 700 }] };
+    },
     'config.publica'() { return { modoTeste: true }; },
     'login.teste'(d) {
       if (d.codigo !== '1402026') throw erro('Código de teste incorreto.', 'LOGIN');
       return rotas.login(d);
     },
     bootstrap() {
-      const r = { usuario: sessao, colunas: colunas.filter(c => c.ativa !== false), etiquetas, tipos, versao: '6.4', hoje: dia(0) };
+      const r = { usuario: sessao, colunas: colunas.filter(c => c.ativa !== false), etiquetas, tipos, versao: '6.5.3', hoje: dia(0), janelaConsultor: 7,
+        termosPendentes: !termosAceitos[sessao.email] && !(usuariosDemo.find(u => u.email === sessao.email) || {}).termosEm };
       if (sessao.perfil === 'Consultor') {
-        const campos = ['ID', 'Numero_Sequencial', 'Assunto', 'Tipo_Evento', 'Modalidades', 'Local', 'Data_Inicio', 'Data_Fim', 'ID_Coluna', 'Descricao', 'Estande_Tiro'];
-        r.demandas = demandas.filter(d => d.ID_Coluna === 'col_3' && !d.Arquivado && !d.Excluido && d.Tipo_Evento !== 'Reunião')
+        const campos = ['ID', 'Numero_Sequencial', 'Assunto', 'Tipo_Evento', 'Modalidades', 'Local', 'Data_Inicio', 'Data_Fim', 'Datas_Extras', 'ID_Coluna', 'Descricao', 'Estande_Tiro'];
+        r.demandas = demandas.filter(d => d.ID_Coluna === 'col_3' && !d.Arquivado && !d.Excluido && d.Tipo_Evento !== 'Reunião' && naJanela(d))
           .map(d => { const o = {}; campos.forEach(c => { o[c] = d[c]; }); return o; });
       } else {
         r.demandas = demandas.filter(d => !d.Excluido);
@@ -222,6 +255,10 @@
     },
     'demanda.salvar'(d) {
       const a = d.Data_Recebimento.slice(0, 4);
+      if (Array.isArray(d.Datas_Extras)) {
+        if (d.Datas_Extras.some(x => !x.i || !x.f || x.f < x.i)) throw erro('Dias não corridos: confira data e horários.');
+        d.Datas_Extras = d.Datas_Extras.length ? JSON.stringify(d.Datas_Extras.slice().sort((x, y) => x.i < y.i ? -1 : 1)) : '';
+      }
       if (d.ID) {
         const atual = demandas.find(x => x.ID === d.ID);
         Object.assign(atual, d, { Estande_Tiro: d.Tipo_Evento === 'Instrução' && !!d.Estande_Tiro });
@@ -370,15 +407,18 @@
     'usuario.salvar'(d) {
       if (d.email === sessao.email && (d.perfil !== 'Administrador' || d.ativo === false)) throw erro('Você não pode remover o seu próprio acesso de Administrador.');
       const u = usuariosDemo.find(x => x.email === d.email);
-      if (u) Object.assign(u, { perfil: d.perfil, ativo: d.ativo !== false });
-      else usuariosDemo.push({ email: d.email, nome: d.nome || '', perfil: d.perfil, ativo: true, foto: '', ultimoAcesso: '', criadoEm: dia(0, 12, 0) });
+      if (u) {
+        Object.assign(u, { perfil: d.perfil, ativo: d.ativo !== false });
+        if (d.nome) u.nome = d.nome;
+        if (d.nomeGuerra !== undefined) u.nomeGuerra = d.nomeGuerra;
+      } else usuariosDemo.push({ email: d.email, nome: d.nome || '', nomeGuerra: d.nomeGuerra || '', perfil: d.perfil, ativo: true, ultimoAcesso: '', criadoEm: dia(0, 12, 0), termosEm: '' });
       solicitacoes = solicitacoes.filter(s => s.email !== d.email);
       log(u ? 'Alterou usuário' : 'Cadastrou usuário', d.email + ' — ' + d.perfil);
       return adminDados();
     },
     'solicitacao.aprovar'(d) {
       const s = solicitacoes.find(x => x.email === d.email);
-      return rotas['usuario.salvar']({ email: d.email, nome: s ? s.nome : '', perfil: d.perfil, ativo: true });
+      return rotas['usuario.salvar']({ email: d.email, nome: s ? s.nome : '', nomeGuerra: s ? s.nomeGuerra : '', perfil: d.perfil, ativo: true });
     },
     'reuniao.salvar'(d) {
       exigirGestor();
@@ -443,7 +483,7 @@
   window.P3_MOCK = {
     async call(action, data) {
       await espera(action === 'bootstrap' ? 450 : 220);
-      if (!['login', 'login.teste', 'config.publica'].includes(action) && !sessao) throw erro('Sessão expirada.', 'SESSAO');
+      if (!['login', 'login.teste', 'config.publica', 'acesso.solicitar'].includes(action) && !sessao) throw erro('Sessão expirada.', 'SESSAO');
       const fn = rotas[action];
       if (!fn) throw erro('Ação não disponível na demonstração.');
       return fn(clone(data));

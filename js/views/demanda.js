@@ -346,10 +346,12 @@
         <section class="det-secao">
           <h3>Evento</h3>
           ${campo('Período', esc(P3.fmtDataHora(d.Data_Inicio)) + ' → ' + esc(P3.fmtDataHora(d.Data_Fim)), 'relogio')}
+          ${P3.datasExtras(d).length ? `<div class="det-campo">${ICON('agenda', 15)}<div><span>Dias não corridos (${P3.datasExtras(d).length})</span>
+            <ul class="det-datas">${P3.datasExtras(d).map(x => `<li><b>${esc(P3.diaCurto(P3.parse(x.i)))}</b> ${esc(P3.fmtHora(x.i))}–${esc(P3.fmtHora(x.f))}${x.f.slice(0, 10) !== x.i.slice(0, 10) ? ' <span class="texto-3">(termina ' + esc(P3.fmtDataCurta(x.f)) + ')</span>' : ''}</li>`).join('')}</ul></div></div>` : ''}
           ${campo('Local', esc(d.Local), 'local')}
           ${campo('Efetivo solicitado', esc(d.Efetivo_Solicitado), 'usuarios')}
           ${d.Estande_Tiro ? campo('Estande de tiro', 'Reservado para esta instrução', 'alvo') : ''}
-          ${etqs.length ? `<div class="det-campo">${ICON('etiquetas', 15)}<div><span>Etiquetas</span><div class="cartao-etqs">${etqs.map(P3.chipEtiqueta).join('')}</div></div></div>` : ''}
+          ${etqs.length ? `<div class="det-campo">${ICON('etiquetas', 15)}<div><span>Tipo de Equipes/Unidades</span><div class="cartao-etqs">${etqs.map(P3.chipEtiqueta).join('')}</div></div></div>` : ''}
         </section>
 
         ${gestor ? `
@@ -443,11 +445,35 @@
   /* ---------- Formulário ---------- */
   P3.novaDemanda = function () { P3.formDemanda(null); };
 
-  function conflitosEstande(id, ini, fim) {
-    if (!ini || !fim) return [];
-    const a = ini.slice(0, 10), b = fim.slice(0, 10);
+  /** Outras reservas do estande que caem em algum dos dias informados (inclusive dias não corridos). */
+  function conflitosEstande(id, periodos) {
+    const p = periodos.filter(o => o.i && o.f);
+    if (!p.length) return [];
     return (P3.state.demandas || []).filter(x => x.ID !== id && x.Estande_Tiro && !x.Arquivado && !x.Excluido &&
-      String(x.Data_Inicio).slice(0, 10) <= b && a <= String(x.Data_Fim).slice(0, 10));
+      P3.ocorrencias(x).some(o => p.some(q => o.i.slice(0, 10) <= q.f.slice(0, 10) && q.i.slice(0, 10) <= o.f.slice(0, 10))));
+  }
+
+  /* ---------- Dias não corridos no formulário [v6.5.3] ---------- */
+  const hm = s => String(s || '').slice(11, 16);
+  function linhaExtra(x, n) {
+    return `<div class="fm-extra" data-n="${n}">
+      <label class="campo"><span>Data</span><input type="date" data-x="data" value="${esc(x.data || '')}"></label>
+      <label class="campo"><span>Início</span><input type="time" data-x="hi" value="${esc(x.hi || '')}"></label>
+      <label class="campo"><span>Fim</span><input type="time" data-x="hf" value="${esc(x.hf || '')}"></label>
+      <button type="button" class="btn-icone" data-tirar-extra title="Remover este dia">${ICON('x', 16)}</button>
+      <small class="texto-3 fm-extra-nota"${x.hf && x.hi && x.hf <= x.hi ? '' : ' hidden'}>termina no dia seguinte</small>
+    </div>`;
+  }
+  /** Converte as linhas do formulário em [{i, f}] (fim antes do início = termina no dia seguinte). */
+  function lerExtras(box) {
+    return $$('.fm-extra', box).map(l => {
+      const data = $('[data-x=data]', l).value, hi = $('[data-x=hi]', l).value, hf = $('[data-x=hf]', l).value;
+      if (!data && !hi && !hf) return null;
+      if (!data || !hi || !hf) return { erro: true };
+      let fimDia = data;
+      if (hf <= hi) { const t = P3.parse(data); t.setDate(t.getDate() + 1); fimDia = P3.ymd(t); }
+      return { i: data + 'T' + hi, f: fimDia + 'T' + hf };
+    }).filter(Boolean);
   }
 
   P3.formDemanda = function (d) {
@@ -485,7 +511,12 @@
             <label class="campo"><span>Fim *</span><input type="datetime-local" name="Data_Fim" value="${f('Data_Fim')}" required></label>
             <label class="campo campo-largo"><span>Local</span><input name="Local" value="${f('Local')}"></label>
           </div>
-          <div class="campo"><span>Etiquetas (modalidades)</span>
+          <div class="fm-extras">
+            <div class="fm-extras-cab"><strong>Dias não corridos</strong><span class="texto-3">Use quando o mesmo evento acontece em datas espalhadas (ex.: operação de trânsito em 07, 11 e 15/12). Cada dia pode ter o próprio horário.</span></div>
+            <div id="fm-extras-lista">${P3.datasExtras(d).map((x, n) => linhaExtra({ data: x.i.slice(0, 10), hi: hm(x.i), hf: hm(x.f) }, n)).join('')}</div>
+            <button type="button" class="btn btn-pequeno" id="fm-extra-add">${ICON('plus', 15)} Acrescentar dia não corrido</button>
+          </div>
+          <div class="campo"><span>Tipo de Equipes/Unidades</span>
             <div class="chips-escolha">${P3.state.etiquetas.filter(e => e.ativa !== false || selecionadas.includes(e.id)).map(e => `
               <label class="chip-check"><input type="checkbox" name="etq" value="${esc(e.id)}"${selecionadas.includes(e.id) ? ' checked' : ''}><i style="background:${esc(e.cor)}"></i>${esc(e.nome)}</label>`).join('')}</div>
           </div>
@@ -559,6 +590,23 @@
       desenharFila();
     });
     const val = n => form.elements[n].value;
+    const boxExtras = $('#fm-extras-lista', camada.el);
+    const ligarExtras = () => {
+      $$('[data-tirar-extra]', boxExtras).forEach(b => b.onclick = () => { b.closest('.fm-extra').remove(); sujo = true; atualizarEstande(); });
+      $$('.fm-extra', boxExtras).forEach(l => l.oninput = () => {
+        const hi = $('[data-x=hi]', l).value, hf = $('[data-x=hf]', l).value;
+        $('.fm-extra-nota', l).hidden = !(hi && hf && hf <= hi);
+      });
+    };
+    $('#fm-extra-add', camada.el).onclick = () => {
+      const n = $$('.fm-extra', boxExtras).length;
+      boxExtras.insertAdjacentHTML('beforeend', linhaExtra({ hi: hm(val('Data_Inicio')), hf: hm(val('Data_Fim')) }, n));
+      ligarExtras();
+      const novoCampo = $$('.fm-extra', boxExtras).pop();
+      $('[data-x=data]', novoCampo).focus();
+      sujo = true;
+    };
+    ligarExtras();
     const formatoReu = ligarFormato($('#fm-reu', camada.el), 'reu_');
     $('#fm-tem-reu', camada.el).onchange = ev => {
       $('#fm-reu', camada.el).hidden = !ev.target.checked;
@@ -580,7 +628,7 @@
       $('#fm-estande', camada.el).hidden = !inst;
       const box = $('#fm-conflito', camada.el);
       if (!inst || !form.elements.Estande_Tiro.checked) { box.innerHTML = ''; return; }
-      const cs = conflitosEstande(d.ID, val('Data_Inicio'), val('Data_Fim'));
+      const cs = conflitosEstande(d.ID, [{ i: val('Data_Inicio'), f: val('Data_Fim') }].concat(lerExtras(boxExtras).filter(x => !x.erro)));
       box.innerHTML = cs.length ? `<div class="aviso aviso-perigo">${ICON('alerta', 16)}<div>
         <strong>Estande já reservado nessas datas</strong>
         <ul>${cs.map(c => `<li>${esc(c.Numero_Sequencial)} — ${esc(c.Assunto)} (${esc(P3.fmtPeriodo(c.Data_Inicio, c.Data_Fim))})</li>`).join('')}</ul>
@@ -592,7 +640,7 @@
       sujo = true;
       const n = ev.target.name;
       if (n === 'Data_Recebimento') atualizarNumero();
-      if (['Tipo_Evento', 'Estande_Tiro', 'Data_Inicio', 'Data_Fim'].includes(n)) atualizarEstande();
+      if (['Tipo_Evento', 'Estande_Tiro', 'Data_Inicio', 'Data_Fim'].includes(n) || ev.target.dataset.x) atualizarEstande();
       if (n === 'Data_Inicio' && !val('Data_Fim') && val('Data_Inicio')) {
         const ini = P3.parse(val('Data_Inicio'));
         ini.setHours(ini.getHours() + 4);
@@ -615,6 +663,8 @@
         msg = 'O fim do evento não pode ser antes do início.';
         form.elements.Data_Fim.closest('.campo').classList.add('invalido');
       }
+      const extras = lerExtras(boxExtras);
+      if (!msg && extras.some(x => x.erro)) msg = 'Dias não corridos: preencha data, início e fim de cada dia (ou remova a linha).';
       const ciente = $('#fm-ciente', camada.el);
       if (!msg && ciente && !ciente.checked) msg = 'Confirme que está ciente do conflito no estande de tiro.';
       const temReu = $('#fm-tem-reu', camada.el).checked;
@@ -633,6 +683,7 @@
         .forEach(n => { dados[n] = val(n).trim(); });
       dados.Modalidades = $$('input[name=etq]:checked', form).map(i => i.value).join(',');
       dados.Estande_Tiro = dados.Tipo_Evento === 'Instrução' && form.elements.Estande_Tiro.checked;
+      dados.Datas_Extras = extras;
       if (!novo) dados.ID = d.ID;
 
       const btn = $('#fm-salvar', camada.el);

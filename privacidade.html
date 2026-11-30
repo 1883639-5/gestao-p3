@@ -4,53 +4,84 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Política de Privacidade · Gestão P/3 · 14º BPM</title>
-  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icones/favicon-32.png">
   <style>
-    :root { --bg:#f6f6f4; --sup:#fff; --borda:#e4e4df; --texto:#18181b; --texto2:#52525b; --dest:#d98a00; }
-    @media (prefers-color-scheme: dark) { :root { --bg:#0c0d0f; --sup:#141518; --borda:#25262b; --texto:#ececef; --texto2:#a3a3ad; --dest:#e8a21f; } }
+    :root { --bg:#f6f6f4; --sup:#fff; --borda:#e4e4df; --texto:#18181b; --texto2:#52525b; --dest:#b36f00; --dest-suave:#fbefd5; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#0c0d0f; --sup:#141518; --borda:#25262b; --texto:#ececef; --texto2:#a3a3ad; --dest:#e8a21f; --dest-suave:#3a2c12; } }
     body { margin:0; background:var(--bg); color:var(--texto); font:15px/1.65 Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
     main { max-width:720px; margin:0 auto; padding:40px 16px 24px; }
-    .caixa { background:var(--sup); border:1px solid var(--borda); border-radius:14px; padding:28px; }
+    .caixa { background:var(--sup); border:1px solid var(--borda); border-radius:14px; padding:28px; margin-bottom:18px; }
     h1 { font-size:24px; margin:0 0 4px; letter-spacing:-.02em; }
     h2 { font-size:16px; margin:26px 0 6px; }
     p, li { color:var(--texto2); }
     a { color:var(--dest); }
     .topo { display:flex; align-items:center; gap:12px; margin-bottom:22px; }
+    .contato { display:flex; flex-wrap:wrap; align-items:center; gap:10px; background:var(--dest-suave); border-radius:10px; padding:12px 14px; margin:14px 0; }
+    .contato code { font:600 15px/1.4 ui-monospace, Menlo, Consolas, monospace; color:var(--texto); user-select:all; }
+    .contato button { font:inherit; font-size:13px; border:1px solid var(--borda); background:var(--sup); color:var(--texto); border-radius:8px; padding:4px 10px; cursor:pointer; }
+    .lista-campos { columns:2; column-gap:24px; padding-left:20px; }
+    @media (max-width:560px) { .lista-campos { columns:1; } .caixa { padding:20px; } }
     footer { text-align:center; font-size:12px; color:var(--texto2); padding:20px 16px; }
   </style>
 </head>
 <body>
 <main>
-  <div class="topo"><img src="assets/logo.svg" width="40" height="40" alt="P3"><strong>Gestão P/3 · 14º BPM</strong></div>
+  <div class="topo"><img src="assets/brasao.png" height="52" width="43" alt="Brasão do 14º BPM"><strong>Gestão P/3 · 14º BPM</strong></div>
+
+  <div class="caixa" id="policiamento">
+    <h1>Solicitar policiamento para um evento</h1>
+    <p>Para pedir policiamento em um evento na área do 14º BPM, envie um <strong>ofício em PDF</strong> para o e-mail da 3ª Seção (P/3):</p>
+    <div class="contato"><code>14bpm-p3@pm.pr.gov.br</code><button type="button" id="copiar">Copiar e-mail</button></div>
+    <p>O ofício deve informar:</p>
+    <ul class="lista-campos">
+      <li>Nome completo do responsável</li>
+      <li>Telefone para contato</li>
+      <li>Nome do evento</li>
+      <li>Quantidade aproximada de participantes</li>
+      <li>Descrição breve do evento</li>
+      <li>Data e horário</li>
+      <li>Local (endereço)</li>
+    </ul>
+    <p>Envie com antecedência. A P/3 analisa o pedido e responde pelo mesmo e-mail.</p>
+  </div>
+
   <div class="caixa">
     <h1>Política de Privacidade</h1>
-    <p>Última atualização: 27/11/2026</p>
+    <p>Última atualização: 30/11/2026</p>
 
     <h2>1. Finalidade</h2>
     <p>O Sistema de Gestão P/3 é uma ferramenta interna da 3ª Seção do 14º Batalhão de Polícia Militar do Paraná, usada para organizar demandas operacionais e administrativas. O acesso é restrito a usuários autorizados pela P/3.</p>
 
-    <h2>2. Dados coletados no login</h2>
-    <p>Ao entrar com a Conta Google, o sistema recebe apenas o <strong>nome</strong>, o <strong>endereço de e-mail</strong> e a <strong>foto de perfil</strong> da conta. Esses dados servem somente para identificar o usuário, conferir se ele tem permissão de acesso e registrar quem realizou cada ação. O sistema não acessa Gmail, Drive, contatos ou qualquer outro dado da conta.</p>
+    <h2>2. Dados do usuário</h2>
+    <p>Ao entrar com a conta Google (de preferência o e-mail institucional @pm.pr.gov.br), o sistema recebe apenas o <strong>nome</strong> e o <strong>endereço de e-mail</strong> da conta. No pedido de acesso, o próprio policial informa o <strong>nome completo</strong>, o <strong>nome de guerra</strong> e a <strong>função</strong> desejada. Esses dados servem somente para identificar o usuário, conferir se ele tem permissão de acesso e registrar quem realizou cada ação. O sistema não acessa Gmail, Drive, contatos, foto ou qualquer outro dado da conta.</p>
 
     <h2>3. Dados registrados no uso</h2>
     <ul>
-      <li>Data e hora do último acesso.</li>
-      <li>Registro de auditoria das ações realizadas (cadastro, edição, movimentação e arquivamento de demandas, e alterações de usuários).</li>
+      <li>Data e hora de entrada, saída e do último acesso.</li>
+      <li>Registro de auditoria de todas as ações (cadastro, edição, movimentação e arquivamento de demandas, comentários, anexos, documentos e alterações de usuários), consultável pelo Administrador por usuário.</li>
+      <li>Data e hora do aceite dos termos de uso.</li>
       <li>Pedidos de acesso feitos por contas ainda não autorizadas.</li>
     </ul>
 
     <h2>4. Armazenamento e compartilhamento</h2>
-    <p>Os dados ficam em uma planilha privada no Google Drive da P/3, acessada apenas pelo próprio sistema. Não são vendidos, compartilhados com terceiros nem usados para publicidade.</p>
+    <p>Os dados ficam em uma planilha privada no Google Drive da P/3, acessada apenas pelo próprio sistema. Para abrir mais rápido, o aplicativo guarda no aparelho uma cópia dos últimos dados carregados enquanto o usuário está conectado; essa cópia é apagada ao clicar em <strong>Sair</strong>. Os dados não são vendidos, compartilhados com terceiros nem usados para publicidade.</p>
 
-    <h2>5. Seus direitos</h2>
-    <p>Em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018), o usuário pode solicitar à P/3 do 14º BPM a consulta, a correção ou a exclusão do seu cadastro de acesso. O pedido pode ser feito diretamente na Seção ou pelo e-mail institucional da P/3.</p>
+    <h2>5. Seus direitos e contato</h2>
+    <p>Em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018), o usuário pode solicitar à P/3 do 14º BPM a consulta, a correção ou a exclusão do seu cadastro de acesso. Dúvidas e pedidos podem ser feitos diretamente na Seção ou pelo e-mail <strong>14bpm-p3@pm.pr.gov.br</strong>.</p>
 
     <h2>6. Termos de uso</h2>
-    <p>O uso do sistema é restrito a fins de serviço. As informações exibidas são de uso interno e não devem ser divulgadas sem autorização. A P/3 pode suspender o acesso de qualquer usuário a qualquer momento.</p>
+    <p>O uso do sistema é exclusivamente institucional e restrito a fins de serviço. As informações exibidas são de uso interno e não podem ser divulgadas a terceiros sem autorização; a divulgação indevida pode configurar transgressão disciplinar. Todas as ações são registradas e auditadas. O acesso é pessoal e intransferível, e o usuário deve sair do sistema ao término do serviço. A P/3 pode suspender o acesso de qualquer usuário a qualquer momento.</p>
 
     <p style="margin-top:26px"><a href="./">← Voltar ao sistema</a></p>
   </div>
 </main>
-<footer>Sistema desenvolvido pela 3ª Seção do 14º BPM · Versão 6.0</footer>
+<footer>Sistema desenvolvido pela 3ª Seção do 14º BPM · Versão 6.5.3</footer>
+<script>
+  document.getElementById('copiar').onclick = function () {
+    var b = this;
+    var ok = function () { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = 'Copiar e-mail'; }, 1800); };
+    if (navigator.clipboard) navigator.clipboard.writeText('14bpm-p3@pm.pr.gov.br').then(ok).catch(function () {});
+  };
+</script>
 </body>
 </html>

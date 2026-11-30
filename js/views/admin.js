@@ -1,4 +1,4 @@
-/* Administração: usuários, solicitações de acesso, colunas do Kanban e auditoria. */
+/* Administração: usuários, solicitações de acesso, colunas do Kanban, auditoria, backup e desempenho. */
 (function () {
   const { esc, $, $$ } = P3;
   let aba = 'usuarios';
@@ -19,11 +19,12 @@
     const ativos = lista.filter(u => u.ativo).length;
     return `
       <form class="painel form-linha" id="ad-novo">
-        <div class="painel-cab"><h2>Liberar acesso</h2><span class="texto-3">A pessoa entra com a própria Conta Google</span></div>
-        <div class="grade-novo">
-          <label class="campo"><span>E-mail Google</span><input type="email" name="email" required placeholder="nome@gmail.com"></label>
-          <label class="campo"><span>Nome de exibição</span><input name="nome" placeholder="Ex.: Sgt. Silva"></label>
-          <label class="campo"><span>Perfil</span>${selectPerfil('Operador', 'name="perfil"')}</label>
+        <div class="painel-cab"><h2>Liberar acesso</h2><span class="texto-3">A pessoa entra com o próprio e-mail (de preferência o institucional)</span></div>
+        <div class="grade-novo grade-novo-4">
+          <label class="campo"><span>Nome completo</span><input name="nome" maxlength="120" placeholder="Ex.: João da Silva Santos"></label>
+          <label class="campo"><span>E-mail</span><input type="email" name="email" required placeholder="usuario@pm.pr.gov.br"></label>
+          <label class="campo"><span>Nome de guerra</span><input name="nomeGuerra" maxlength="40" placeholder="Ex.: Silva"></label>
+          <label class="campo"><span>Tipo de usuário</span>${selectPerfil('Operador', 'name="perfil"')}</label>
           <button class="btn btn-primario" type="submit">${ICON('plus', 16)} Adicionar</button>
         </div>
         <ul class="texto-3 perfis-ajuda">${PERFIS.map(p => `<li><b>${p}:</b> ${esc(DESC[p] || '')}</li>`).join('')}</ul>
@@ -35,8 +36,11 @@
           ${lista.map(u => `
           <div class="usuario-linha${u.ativo ? '' : ' inativo'}" data-email="${esc(u.email)}">
             ${P3.avatar(u, 36)}
-            <div class="usuario-dados"><strong>${esc(u.nome || '—')}${u.email === eu ? ' <span class="selo">você</span>' : ''}</strong><span>${esc(u.email)}</span></div>
-            <div class="usuario-acesso texto-3">${u.ultimoAcesso ? 'Último acesso ' + esc(P3.fmtDataHora(u.ultimoAcesso)) : 'Nunca acessou'}</div>
+            <div class="usuario-dados"><strong>${esc(P3.nomeExibicao(u) || '—')}${u.nomeGuerra ? '' : ' <span class="selo selo-ambar" title="Sem nome de guerra: a saudação usa o primeiro nome">sem nome de guerra</span>'}${u.email === eu ? ' <span class="selo">você</span>' : ''}</strong>
+              <span>${esc(u.nome || '—')}</span><span class="texto-3">${esc(u.email)}</span></div>
+            <div class="usuario-acesso texto-3">${u.ultimoAcesso ? 'Último acesso ' + esc(P3.fmtDataHora(u.ultimoAcesso)) : 'Nunca acessou'}${u.termosEm ? '<br>Termos aceitos ' + esc(P3.fmtData(u.termosEm)) : '<br>Termos ainda não aceitos'}</div>
+            <button class="btn-icone" data-editar-u title="Editar nome e nome de guerra">${ICON('lapis', 16)}</button>
+            <button class="btn-icone" data-hist title="Histórico deste usuário">${ICON('historico', 16)}</button>
             ${selectPerfil(u.perfil, `class="select-compacto" data-perfil${u.email === eu ? ' disabled' : ''}`)}
             <label class="interruptor" title="${u.ativo ? 'Ativo' : 'Inativo'}"><input type="checkbox" data-ativo${u.ativo ? ' checked' : ''}${u.email === eu ? ' disabled' : ''}><span></span><em>${u.ativo ? 'Ativo' : 'Inativo'}</em></label>
           </div>`).join('')}
@@ -47,14 +51,14 @@
   function abaSolicitacoes() {
     if (!dados.solicitacoes.length) {
       return `<div class="vazio vazio-grande"><div class="vazio-ico">${ICON('caixa', 24)}</div><h2>Nenhuma solicitação pendente</h2>
-        <p class="texto-2">Quando alguém não cadastrado entra com a Conta Google, o pedido de acesso aparece aqui para você aprovar ou recusar.</p></div>`;
+        <p class="texto-2">Quando alguém sem acesso entra com o e-mail e preenche o pedido (nome completo, nome de guerra e função), ele aparece aqui. Você mantém a função pedida ou escolhe outra antes de aprovar.</p></div>`;
     }
     return `<div class="solicitacoes">${dados.solicitacoes.map(s => `
       <article class="painel solicitacao" data-email="${esc(s.email)}">
-        <div class="solicitacao-topo">${P3.avatar(s, 44)}<div><strong>${esc(s.nome || s.email)}</strong><span>${esc(s.email)}</span>
-        <span class="texto-3">Pediu acesso em ${esc(P3.fmtDataHora(s.dataHora))}</span></div></div>
+        <div class="solicitacao-topo">${P3.avatar(s, 44)}<div><strong>${esc(s.nomeGuerra || s.nome || s.email)}</strong><span>${esc(s.nome || '')}</span><span>${esc(s.email)}</span>
+        <span class="texto-3">Pediu acesso em ${esc(P3.fmtDataHora(s.dataHora))} · função pedida: <b>${esc(s.perfilSolicitado || '—')}</b></span></div></div>
         <div class="solicitacao-acoes">
-          ${selectPerfil('Consultor', 'class="select-compacto" data-perfil-sol')}
+          <label class="sol-perfil"><span class="texto-3">Liberar como</span>${selectPerfil(s.perfilSolicitado || 'Consultor', 'class="select-compacto" data-perfil-sol')}</label>
           <button class="btn" data-recusar>Recusar</button>
           <button class="btn btn-primario" data-aprovar>${ICON('check', 16)} Aprovar</button>
         </div>
@@ -157,18 +161,16 @@
     desenhar(el);
   }
 
-  /* ---------- Sistema: backup e Google Agenda ---------- */
+  /* ---------- Sistema: backup ---------- */
   let sistema = null;
   function abaSistema() {
     if (!sistema) return '<div class="skeleton" style="height:120px;margin-bottom:16px"></div><div class="skeleton" style="height:220px"></div>';
     const s = sistema;
     if (!s.instalado && !s.backups.length) {
-      return `<div class="aviso">${ICON('alerta', 16)}<div><strong>Integrações ainda não instaladas</strong><br>
-        No editor do Apps Script, execute a função <b>instalarFase4</b> uma vez e autorize o acesso ao Google Agenda.
-        Ela cria a agenda “Agenda - Sistema P/3 14º BPM”, a pasta de backups e o backup diário automático.</div></div>`;
+      return `<div class="aviso">${ICON('alerta', 16)}<div><strong>Backup automático ainda não instalado</strong><br>
+        No editor do Apps Script, execute a função <b>instalarFase4</b> uma vez. Ela cria a pasta de backups e o backup diário automático.</div></div>`;
     }
-    return `<div class="sis-cards">
-        <section class="painel sis-card">
+    return `<section class="painel sis-card">
           <header class="painel-cab"><h2>${ICON('banco', 16)} Backup da planilha</h2>
             <span class="selo ${s.automatico ? 'selo-verde' : 'selo-ambar'}">${s.automatico ? 'Automático ligado' : 'Automático desligado'}</span></header>
           <div class="painel-pad">
@@ -179,17 +181,6 @@
               ${s.pastaUrl ? `<a class="btn" href="${esc(s.pastaUrl)}" target="_blank" rel="noopener">${ICON('externo', 16)} Abrir pasta no Drive</a>` : ''}</div>
           </div>
         </section>
-        <section class="painel sis-card">
-          <header class="painel-cab"><h2>${ICON('agenda', 16)} Google Agenda</h2>
-            <span class="selo ${s.agenda ? 'selo-verde' : 'selo-ambar'}">${s.agenda ? 'Sincronizando' : 'Desligado'}</span></header>
-          <div class="painel-pad">
-            ${s.agenda ? `<p class="texto-2">Demandas e reuniões prévias são enviadas automaticamente para a agenda <b>${esc(s.agenda.nome)}</b> ao cadastrar, editar, mover, excluir ou restaurar.</p>
-              <p class="texto-3">Para a equipe ver no celular, compartilhe essa agenda no Google Agenda (Configurações da agenda → Compartilhar com pessoas específicas).</p>
-              <div class="sis-acoes"><a class="btn" href="${esc(s.agenda.url)}" target="_blank" rel="noopener">${ICON('externo', 16)} Abrir no Google Agenda</a></div>`
-              : '<p class="texto-2">Execute <b>instalarFase4</b> no editor do Apps Script para criar a agenda.</p>'}
-          </div>
-        </section>
-      </div>
       <section class="painel">
         <header class="painel-cab"><h2>Backups recentes</h2><span class="texto-3">${s.backups.length} ${s.backups.length === 1 ? 'cópia' : 'cópias'}</span></header>
         ${s.backups.length ? `<div class="doc-lista">${s.backups.map(b => `<div class="doc-linha">
@@ -198,7 +189,97 @@
           <a class="btn-icone" href="${esc(b.url)}" target="_blank" rel="noopener" title="Abrir cópia no Google Planilhas">${ICON('externo', 16)}</a></div>`).join('')}</div>`
           : `<div class="vazio">${ICON('banco', 18)}<span>Nenhum backup ainda.</span></div>`}
       </section>
-      <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>Para restaurar, abra a cópia desejada, confira os dados e copie as abas para a planilha principal (ou peça ajuda à P/3 antes).</span></p>`;
+      <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>Para restaurar, abra a cópia desejada, confira os dados e copie as abas para a planilha principal (ou peça ajuda à P/3 antes). Depois de mexer na planilha à mão, execute <b>limparCacheSistema</b> no editor.</span></p>`;
+  }
+
+  /* ---------- Desempenho [v6.5.3] ---------- */
+  let desempenho = null;
+  const NOMES_ACAO = { bootstrap: 'Abrir / atualizar o sistema', login: 'Entrar', 'demanda.salvar': 'Salvar demanda', 'demanda.mover': 'Mover cartão',
+    'demanda.arquivar': 'Arquivar demanda', 'comentario.salvar': 'Comentar', 'comentarios.listar': 'Abrir comentários', 'anexos.listar': 'Listar anexos',
+    'anexo.enviar': 'Enviar anexo', 'arquivo.baixar': 'Abrir arquivo', 'admin.dados': 'Abrir Administração', 'escalas.listar': 'Abrir Escalas',
+    'documentos.listar': 'Abrir Documentos', 'numeracao.listar': 'Abrir Numeração', 'reuniao.salvar': 'Salvar reunião', 'logout': 'Sair' };
+  const seg = ms => ms >= 1000 ? (ms / 1000).toFixed(1).replace('.', ',') + ' s' : ms + ' ms';
+  function abaDesempenho() {
+    if (!desempenho) return '<div class="skeleton" style="height:220px"></div>';
+    const nav = P3_API.temposNavegador();
+    const linhas = Object.keys(nav).map(k => ({ acao: k, n: nav[k][0], media: Math.round(nav[k][1] / nav[k][0]), max: nav[k][2], serv: Math.round(nav[k][3] / nav[k][0]) }))
+      .sort((a, b) => b.media - a.media);
+    const cor = ms => ms > 4000 ? 'selo-vermelho' : ms > 2000 ? 'selo-ambar' : 'selo-verde';
+    return `<section class="painel">
+        <header class="painel-cab"><h2>${ICON('velocidade', 16)} Tempo que você espera</h2><span class="texto-3">medido neste navegador · ${linhas.reduce((a, l) => a + l.n, 0)} ações</span></header>
+        ${linhas.length ? `<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Ação</th><th class="num-col">Vezes</th><th class="num-col">Média</th><th class="num-col">Maior</th><th class="num-col">Servidor</th><th class="num-col">Rede + Google</th></tr></thead><tbody>
+          ${linhas.map(l => `<tr><td>${esc(NOMES_ACAO[l.acao] || l.acao)}</td><td class="num-col">${l.n}</td><td class="num-col"><span class="selo ${cor(l.media)}">${seg(l.media)}</span></td><td class="num-col">${seg(l.max)}</td><td class="num-col">${l.serv ? seg(l.serv) : '—'}</td><td class="num-col">${l.serv ? seg(Math.max(0, l.media - l.serv)) : '—'}</td></tr>`).join('')}
+        </tbody></table></div>` : `<div class="vazio">${ICON('velocidade', 18)}<span>Use o sistema um pouco e volte aqui.</span></div>`}
+        <div class="painel-pad sis-acoes"><button class="btn" id="des-zerar">Zerar medição deste navegador</button></div>
+      </section>
+      <section class="painel">
+        <header class="painel-cab"><h2>${ICON('banco', 16)} Tempo do servidor (todos os usuários)</h2><span class="texto-3">${desempenho.desde ? 'desde ' + esc(P3.fmtDataHora(desempenho.desde)) + ' · últimas 6 h' : 'últimas 6 h'}</span></header>
+        ${desempenho.acoes.length ? `<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Ação</th><th class="num-col">Chamadas</th><th class="num-col">Média</th><th class="num-col">Maior</th></tr></thead><tbody>
+          ${desempenho.acoes.map(a => `<tr><td>${esc(NOMES_ACAO[a.acao] || a.acao)}</td><td class="num-col">${a.chamadas}</td><td class="num-col">${seg(a.media)}</td><td class="num-col">${seg(a.max)}</td></tr>`).join('')}
+        </tbody></table></div>` : `<div class="vazio">${ICON('banco', 18)}<span>Sem medições nas últimas 6 horas.</span></div>`}
+      </section>
+      <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span><b>Servidor</b> é o tempo de trabalho do Apps Script e da planilha. <b>Rede + Google</b> é o resto: internet e o tempo que o Google leva para iniciar o script a cada chamada. Se o servidor for pouco e a rede + Google for a maior parte, só uma troca de plataforma (ex.: Supabase) reduziria bem mais.</span></p>`;
+  }
+  function ligarDesempenho(el) {
+    if (!desempenho) {
+      P3_API.call('desempenho.dados').then(r => { desempenho = r; if (aba === 'desempenho') desenhar(el); })
+        .catch(e => { P3.falha(e); desempenho = { acoes: [] }; if (aba === 'desempenho') desenhar(el); });
+      return;
+    }
+    const z = $('#des-zerar', el);
+    if (z) z.onclick = () => { P3_API.zerarTempos(); P3.toast('Medição zerada.'); desenhar(el); };
+  }
+
+  /* ---------- Histórico e edição de usuário [v6.5.3] ---------- */
+  async function abrirHistorico(u) {
+    const c = P3.abrirCamada({
+      classe: 'modal-grande', titulo: 'Histórico de ' + (u.nome || u.email),
+      html: `<header class="modal-cab"><div><h2 class="modal-titulo">Histórico de ${esc(P3.nomeExibicao(u))}</h2><span class="num-previsto">${esc(u.nome || '')} · ${esc(u.email)}</span></div>
+          <button type="button" class="btn-icone" data-fechar title="Fechar">${ICON('x', 20)}</button></header>
+        <div class="modal-corpo"><label class="busca hist-busca">${ICON('search', 16)}<input type="search" id="hist-busca" placeholder="Filtrar ações (ex.: Login, Comentou, Moveu)…"></label>
+          <div id="hist-lista"><div class="skeleton" style="height:240px"></div></div></div>
+        <footer class="modal-rodape"><span class="texto-3" id="hist-total"></span><button type="button" class="btn" data-fechar>Fechar</button></footer>`
+    });
+    try {
+      const r = await P3_API.call('usuario.historico', { email: u.email });
+      const box = $('#hist-lista', c.el);
+      const pintar = termo => {
+        const t = P3.semAcento(termo || '');
+        const itens = r.acoes.filter(a => !t || P3.semAcento(a.acao + ' ' + a.resumo).includes(t));
+        box.innerHTML = itens.length ? `<div class="auditoria">${itens.map(a => `<div class="aud-linha"><span class="aud-data">${esc(P3.fmtDataHora(a.dataHora))}</span>
+          <span class="aud-acao">${esc(a.acao)}</span><span class="aud-resumo">${esc(a.resumo)}</span></div>`).join('')}</div>`
+          : `<div class="vazio">${ICON('historico', 18)}<span>Nenhuma ação encontrada.</span></div>`;
+      };
+      $('#hist-total', c.el).textContent = r.total > r.acoes.length ? `Mostrando as últimas ${r.acoes.length} de ${r.total} ações` : `${r.total} ${r.total === 1 ? 'ação' : 'ações'}`;
+      $('#hist-busca', c.el).oninput = ev => pintar(ev.target.value);
+      pintar('');
+    } catch (e) { $('#hist-lista', c.el).innerHTML = `<div class="aviso aviso-perigo">${ICON('alerta', 16)}<span>${esc(e.message)}</span></div>`; }
+  }
+
+  function editarUsuario(el, u) {
+    const c = P3.abrirCamada({
+      classe: 'modal-medio', titulo: 'Editar usuário',
+      html: `<header class="modal-cab"><div><h2 class="modal-titulo">Editar usuário</h2><span class="num-previsto">${esc(u.email)}</span></div>
+          <button type="button" class="btn-icone" data-fechar title="Fechar">${ICON('x', 20)}</button></header>
+        <form class="modal-corpo form" id="eu-form" novalidate>
+          <label class="campo"><span>Nome completo</span><input name="nome" maxlength="120" value="${esc(u.nome || '')}"></label>
+          <label class="campo"><span>Nome de guerra</span><input name="nomeGuerra" maxlength="40" value="${esc(u.nomeGuerra || '')}" placeholder="Em branco: a saudação usa o primeiro nome"></label>
+          <p class="texto-3">A saudação fica “${esc(new Date().getHours() < 12 ? 'Bom dia' : new Date().getHours() < 18 ? 'Boa tarde' : 'Boa noite')}, <b id="eu-previa">${esc(P3.nomeExibicao(u))}</b>”.</p>
+        </form>
+        <footer class="modal-rodape"><button type="button" class="btn" data-fechar>Cancelar</button>
+          <button type="submit" form="eu-form" class="btn btn-primario">${ICON('check', 16)} Salvar</button></footer>`
+    });
+    const f = $('#eu-form', c.el);
+    f.oninput = () => { $('#eu-previa', c.el).textContent = P3.nomeExibicao({ nome: f.elements.nome.value, nomeGuerra: f.elements.nomeGuerra.value.trim() }); };
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      c.fechar();
+      await executar(el, 'usuario.salvar', { email: u.email, nome: f.elements.nome.value.trim(), nomeGuerra: f.elements.nomeGuerra.value.trim(), perfil: u.perfil, ativo: u.ativo }, 'Usuário atualizado.');
+      if (u.email === P3.state.usuario.email) {
+        const eu = dados.usuarios.find(x => x.email === u.email);
+        if (eu) { P3.state.usuario.nome = eu.nome; P3.state.usuario.nomeGuerra = eu.nomeGuerra; $$('[data-nome-usuario]').forEach(x => { x.textContent = P3.nomeExibicao(eu); }); }
+      }
+    };
   }
 
   function ligarSistema(el) {
@@ -220,20 +301,21 @@
     const n = dados.solicitacoes.length;
     P3.state.solicitacoesPendentes = n;
     P3.atualizarBadges();
-    const abas = [['usuarios', 'Usuários', 'usuarios'], ['solicitacoes', 'Solicitações', 'caixa'], ['colunas', 'Colunas', 'colunas'], ['auditoria', 'Auditoria', 'historico'], ['sistema', 'Backup e agenda', 'banco']];
+    const abas = [['usuarios', 'Usuários', 'usuarios'], ['solicitacoes', 'Solicitações', 'caixa'], ['colunas', 'Colunas', 'colunas'], ['auditoria', 'Auditoria', 'historico'], ['sistema', 'Backup', 'banco'], ['desempenho', 'Desempenho', 'velocidade']];
     el.innerHTML = `
       <div class="abas">${abas.map(([id, rot, ico]) => `<button class="aba${aba === id ? ' ativa' : ''}" data-aba="${id}">${ICON(ico, 16)} ${rot}${id === 'solicitacoes' && n ? ` <b class="badge">${n}</b>` : ''}</button>`).join('')}</div>
-      <div class="admin-corpo">${aba === 'usuarios' ? abaUsuarios() : aba === 'solicitacoes' ? abaSolicitacoes() : aba === 'colunas' ? abaColunas() : aba === 'sistema' ? abaSistema() : abaAuditoria()}</div>`;
+      <div class="admin-corpo">${aba === 'usuarios' ? abaUsuarios() : aba === 'solicitacoes' ? abaSolicitacoes() : aba === 'colunas' ? abaColunas() : aba === 'sistema' ? abaSistema() : aba === 'desempenho' ? abaDesempenho() : abaAuditoria()}</div>`;
 
     $$('[data-aba]', el).forEach(b => b.onclick = () => { aba = b.dataset.aba; desenhar(el); });
     if (aba === 'colunas') ligarColunas(el);
     if (aba === 'sistema') ligarSistema(el);
+    if (aba === 'desempenho') ligarDesempenho(el);
 
     const novo = $('#ad-novo', el);
     if (novo) novo.onsubmit = async ev => {
       ev.preventDefault();
       const f = novo.elements;
-      await executar(el, 'usuario.salvar', { email: f.email.value.trim(), nome: f.nome.value.trim(), perfil: f.perfil.value, ativo: true }, 'Acesso liberado para ' + f.email.value.trim() + '.');
+      await executar(el, 'usuario.salvar', { email: f.email.value.trim(), nome: f.nome.value.trim(), nomeGuerra: f.nomeGuerra.value.trim(), perfil: f.perfil.value, ativo: true }, 'Acesso liberado para ' + f.email.value.trim() + '.');
     };
 
     $$('.usuario-linha', el).forEach(linha => {
@@ -244,13 +326,15 @@
         `${u.nome || email}: ${sel.value}${chk.checked ? '' : ' (inativo)'}.`);
       sel.onchange = salvar;
       chk.onchange = salvar;
+      $('[data-editar-u]', linha).onclick = () => editarUsuario(el, u);
+      $('[data-hist]', linha).onclick = () => abrirHistorico(u);
     });
 
     $$('.solicitacao', el).forEach(card => {
       const email = card.dataset.email;
       $('[data-aprovar]', card).onclick = () => {
         const perfil = $('[data-perfil-sol]', card).value;
-        executar(el, 'solicitacao.aprovar', { email, perfil }, `${email} aprovado como ${perfil}.`);
+        executar(el, 'solicitacao.aprovar', { email, perfil }, `${email} liberado como ${perfil}.`);
       };
       $('[data-recusar]', card).onclick = async () => {
         if (await P3.confirmar('Recusar acesso?', `${email} não poderá entrar no sistema. Se tentar de novo, um novo pedido aparecerá aqui.`, 'Recusar', true)) {
@@ -274,7 +358,7 @@
     el.innerHTML = `<div class="abas"><div class="skeleton" style="height:36px;width:320px"></div></div>
       <div class="skeleton" style="height:140px;margin-bottom:16px"></div><div class="skeleton" style="height:320px"></div>`;
     try {
-      colunas = null; editCol = null; sistema = null;
+      colunas = null; editCol = null; sistema = null; desempenho = null;
       dados = await P3_API.call('admin.dados');
       if (location.hash.indexOf('#/admin') === 0 || !location.hash) desenhar(el);
     } catch (e) {

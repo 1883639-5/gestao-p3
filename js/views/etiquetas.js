@@ -1,4 +1,4 @@
-/* Etiquetas (modalidades): criar, renomear, mudar cor, ativar/desativar, excluir se não usada. */
+/* Tipo de Equipes/Unidades (etiquetas): criar, renomear, mudar cor, ativar/desativar, excluir se não usada. */
 (function () {
   const { esc, $, $$ } = P3;
   const PALETA = ['#2563eb', '#0891b2', '#059669', '#65a30d', '#d97706', '#dc2626', '#db2777', '#7c3aed', '#4f46e5', '#475569'];
@@ -39,7 +39,7 @@
     const ativas = lista.filter(e => e.ativa).length;
     el.innerHTML = `
       <form class="painel form-linha" id="etq-nova">
-        <div class="painel-cab"><h2>Nova etiqueta</h2><span class="texto-3">Modalidades usadas para classificar as demandas</span></div>
+        <div class="painel-cab"><h2>Novo tipo de equipe/unidade</h2><span class="texto-3">Usados para classificar as demandas (ex.: RPA, CHOQUE, ROCAM)</span></div>
         <div class="etq-nova-corpo">
           <label class="campo"><span>Nome</span><input name="nome" maxlength="40" required placeholder="Ex.: Canil"></label>
           <div class="campo"><span>Cor</span>${paleta('cor_nova', PALETA[0])}</div>
@@ -47,16 +47,16 @@
         </div>
       </form>
       <section class="painel">
-        <header class="painel-cab"><h2>Etiquetas</h2><span class="texto-3">${ativas} ativas de ${lista.length}</span></header>
-        <div class="etq-lista">${lista.map(linha).join('') || '<div class="vazio">Nenhuma etiqueta.</div>'}</div>
+        <header class="painel-cab"><h2>Equipes/Unidades</h2><span class="texto-3">${ativas} ativas de ${lista.length}</span></header>
+        <div class="etq-lista">${lista.map(linha).join('') || '<div class="vazio">Nenhum tipo cadastrado.</div>'}</div>
       </section>
-      <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>Etiquetas em uso não podem ser excluídas. Desative-as: as demandas antigas continuam com a etiqueta, mas ela deixa de aparecer nos novos cadastros.</span></p>`;
+      <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>Tipos em uso não podem ser excluídos. Desative-os: as demandas antigas continuam com o tipo, mas ele deixa de aparecer nos novos cadastros.</span></p>`;
     ligarPaleta(el);
 
     const nova = $('#etq-nova', el);
     nova.onsubmit = ev => {
       ev.preventDefault();
-      executar(el, 'etiqueta.salvar', { nome: nova.elements.nome.value.trim(), cor: corDe(nova, 'cor_nova') }, `Etiqueta "${nova.elements.nome.value.trim()}" criada.`);
+      executar(el, 'etiqueta.salvar', { nome: nova.elements.nome.value.trim(), cor: corDe(nova, 'cor_nova') }, `"${nova.elements.nome.value.trim()}" criado.`);
     };
 
     $$('.etq-linha', el).forEach(l => {
@@ -66,16 +66,16 @@
         $('[data-cancelar]', l).onclick = () => { editando = null; desenhar(el); };
         l.onsubmit = ev => {
           ev.preventDefault();
-          executar(el, 'etiqueta.salvar', { id: e.id, nome: l.elements.nome.value.trim(), cor: corDe(l, 'cor_' + e.id), ativa: e.ativa }, 'Etiqueta atualizada.');
+          executar(el, 'etiqueta.salvar', { id: e.id, nome: l.elements.nome.value.trim(), cor: corDe(l, 'cor_' + e.id), ativa: e.ativa }, 'Tipo atualizado.');
         };
         return;
       }
       $('[data-ativa]', l).onchange = ev => executar(el, 'etiqueta.salvar', { id: e.id, nome: e.nome, cor: e.cor, ativa: ev.target.checked },
-        `"${e.nome}" ${ev.target.checked ? 'ativada' : 'desativada'}.`);
+        `"${e.nome}" ${ev.target.checked ? 'ativado' : 'desativado'}.`);
       $('[data-editar]', l).onclick = () => { editando = e.id; desenhar(el); };
       $('[data-excluir]', l).onclick = async () => {
-        if (await P3.confirmar(`Excluir "${e.nome}"?`, 'A etiqueta não está em nenhuma demanda e será removida definitivamente.', 'Excluir', true)) {
-          executar(el, 'etiqueta.excluir', { id: e.id }, `"${e.nome}" excluída.`);
+        if (await P3.confirmar(`Excluir "${e.nome}"?`, 'Este tipo não está em nenhuma demanda e será removido definitivamente.', 'Excluir', true)) {
+          executar(el, 'etiqueta.excluir', { id: e.id }, `"${e.nome}" excluído.`);
         }
       };
     });
@@ -93,7 +93,7 @@
   }
 
   P3.views.etiquetas = async function (el) {
-    P3.definirTitulo('Etiquetas', 'Modalidades de policiamento');
+    P3.definirTitulo('Tipo de Equipes/Unidades', 'Equipes e unidades empregadas nas demandas');
     el.innerHTML = '<div class="skeleton" style="height:150px;margin-bottom:16px"></div><div class="skeleton" style="height:300px"></div>';
     try {
       lista = await P3_API.call('etiquetas.listar');

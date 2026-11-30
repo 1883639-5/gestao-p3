@@ -30,8 +30,21 @@
   }
   const ehReuniao = d => !!d._reuniao || d.Tipo_Evento === 'Reunião';
 
+  /** Cada dia da demanda vira um evento (período principal + dias não corridos).
+      Para o Consultor, só aparece o trecho entre hoje − 7 e hoje + 7 dias. [v6.5.3] */
+  function instancias(d) {
+    let lista = P3.ocorrencias(d);
+    if (!P3.ehGestor()) {
+      const j = P3.state.janelaConsultor || 7;
+      const a = P3.diaRelativo(-j) + 'T00:00', b = P3.diaRelativo(j) + 'T23:59';
+      lista = lista.filter(o => o.i <= b && o.f >= a).map(o => ({ i: o.i < a ? a : o.i, f: o.f > b ? b : o.f, extra: o.extra, cortado: o.i < a || o.f > b }));
+    }
+    const varias = P3.ocorrencias(d).length > 1;
+    return lista.map(o => Object.assign({}, d, { Data_Inicio: o.i, Data_Fim: o.f, _varias: varias, _cortado: !!o.cortado }));
+  }
+
   function eventos() {
-    const dem = (P3.state.demandas || []).filter(d => !d.Arquivado && !d.Excluido && d.Data_Inicio);
+    const dem = [].concat(...(P3.state.demandas || []).filter(d => !d.Arquivado && !d.Excluido && d.Data_Inicio).map(instancias));
     return dem.concat(eventosReuniao()).filter(d => {
       if (A.filtro === 'reunioes') return ehReuniao(d);
       if (A.filtro === 'demandas') return !ehReuniao(d);

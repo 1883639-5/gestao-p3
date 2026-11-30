@@ -22,18 +22,16 @@
   const vazio = (ico, txt) => `<div class="vazio">${ICON(ico, 20)}<span>${txt}</span></div>`;
 
   P3.views.inicio = function (el) {
-    const u = P3.state.usuario, agora = new Date(), h = agora.getHours();
-    const saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
-    const primeiro = String(u.nome || '').replace(/^(\d+º\s*)?(Sd|Cb|Sgt|Ten|Cap|Maj|Cel)\.?\s+/i, '').split(' ')[0];
-    P3.definirTitulo(`${saud}, ${primeiro}`, P3.diaExtenso(agora));
+    const agora = new Date();
+    P3.definirTitulo(P3.saudacao(), P3.diaExtenso(agora));
 
     const hoje = P3.hojeYmd(), lista = visiveis();
-    const deHoje = lista.filter(d => ini(d) <= hoje && hoje <= fim(d)).sort(ordem);
+    const deHoje = lista.map(d => P3.naDia(d, hoje)).filter(Boolean).sort(ordem);
     const proximos = [];
     let totalProx = 0;
     for (let i = 1; i <= 7; i++) {
       const dt = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + i);
-      const evs = lista.filter(x => ini(x) === P3.ymd(dt)).sort(ordem);
+      const evs = lista.map(x => P3.comecaEm(x, P3.ymd(dt))).filter(Boolean).sort(ordem);
       totalProx += evs.length;
       if (evs.length) proximos.push({ dt, evs });
     }

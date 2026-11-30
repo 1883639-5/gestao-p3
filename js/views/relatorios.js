@@ -192,7 +192,7 @@
 
   function exportarCSV(r) {
     const q = v => { const s = String(v == null ? '' : v).replace(/\r?\n/g, ' '); return /[;"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const cab = ['Nº', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Etiquetas', 'Situação', 'Efetivo', 'Estande de tiro',
+    const cab = ['Nº', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Equipes/Unidades', 'Situação', 'Efetivo', 'Estande de tiro',
       'Recebimento', 'Nº Ofício', 'E-protocolo', 'Origem', 'Responsável', 'Prazo', 'Descrição'];
     const linhas = r.lista.map(d => {
       const x = linhasDetalhe([d])[0];
@@ -246,7 +246,7 @@
 
     // KPIs
     const k = r.kpi, kpis = [['Total de demandas', String(k.total)], ['Concluídas', `${k.concluidas} (${k.total ? Math.round(k.concluidas / k.total * 100) : 0}%)`],
-      ['Etiqueta mais empregada', k.etiqueta], ['Tipo mais frequente', k.tipo], ['Dia com mais eventos', k.dia]];
+      ['Equipe/Unidade mais empregada', k.etiqueta], ['Tipo mais frequente', k.tipo], ['Dia com mais eventos', k.dia]];
     const kw = (W - 28 - 4 * 4) / 5;
     kpis.forEach(([rot, val], i) => {
       const x = 14 + i * (kw + 4);
@@ -285,7 +285,7 @@
     const total = r.lista.length || 1;
     const meio = (W - 28) / 2 - 4;
     const yLado = y + 3;
-    titulo('Etiquetas (modalidades)', y);
+    titulo('Tipo de Equipes/Unidades', y);
     doc.autoTable(Object.assign({}, estilo, { startY: yLado, margin: Object.assign({}, estilo.margin, { right: W - 14 - meio }),
       head: [['Etiqueta', 'Demandas', '%']], body: r.etiquetas.map(e => [e.nome, e.n, Math.round(e.n / total * 100) + '%']),
       columnStyles: { 1: { halign: 'center' }, 2: { halign: 'center' } } }));
@@ -304,7 +304,7 @@
     titulo(`Lista detalhada (${r.lista.length})`, y);
     doc.autoTable(Object.assign({}, estilo, {
       startY: y + 3,
-      head: [['Nº', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Etiquetas', 'Situação', 'Efetivo']],
+      head: [['Nº', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Equipes/Unidades', 'Situação', 'Efetivo']],
       body: linhasDetalhe(r.lista).map(x => [x.num, x.assunto + (x.estande ? ' (estande)' : ''), x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo]),
       columnStyles: { 0: { cellWidth: 17 }, 1: { cellWidth: 58 }, 3: { cellWidth: 24 }, 4: { cellWidth: 24 } }
     }));
@@ -332,7 +332,7 @@
       h2{font-size:13px;margin:14px 0 6px}table{border-collapse:collapse;width:100%;margin-bottom:6px}th{background:#27272a;color:#fff;text-align:left}th,td{padding:3px 5px;border:1px solid #e4e4e7;font-size:9.5px}
       footer{color:#71717a;font-size:9px;margin-top:12px}</style></head><body>
       <h1>Relatório de Demandas — P/3 do 14º BPM</h1><p class="f">${esc(textoFiltros())}</p>
-      <div class="k"><div><small>Total</small><b>${k.total}</b></div><div><small>Concluídas</small><b>${k.concluidas}</b></div><div><small>Etiqueta mais empregada</small><b>${esc(k.etiqueta)}</b></div><div><small>Tipo mais frequente</small><b>${esc(k.tipo)}</b></div><div><small>Dia com mais eventos</small><b>${esc(k.dia)}</b></div></div>
+      <div class="k"><div><small>Total</small><b>${k.total}</b></div><div><small>Concluídas</small><b>${k.concluidas}</b></div><div><small>Equipe/Unidade mais empregada</small><b>${esc(k.etiqueta)}</b></div><div><small>Tipo mais frequente</small><b>${esc(k.tipo)}</b></div><div><small>Dia com mais eventos</small><b>${esc(k.dia)}</b></div></div>
       <h2>Tipos por mês</h2>${tab(['Tipo'].concat(r.meses.map(rotMes)).concat(['Total']), r.matriz.map(l => [l.nome].concat(l.porMes).concat([l.porMes.reduce((s, v) => s + v, 0)])))}
       <h2>Etiquetas</h2>${tab(['Etiqueta', 'Demandas'], r.etiquetas.map(e => [e.nome, e.n]))}
       <h2>Dias da semana</h2>${tab(['Dia', 'Dias com evento'], ORDEM_SEMANA.map(i => [SEMANA[i], r.semana[i]]))}
@@ -353,12 +353,12 @@
       <section class="kpis kpis-5">
         ${kpi('Total', k.total, 'demandas no filtro', 'kanban', true)}
         ${kpi('Concluídas', k.concluidas, k.total ? Math.round(k.concluidas / k.total * 100) + '% do total' : '—', 'check')}
-        ${kpi('Etiqueta mais empregada', sem(k.etiqueta), qtd(k.etiqueta) ? qtd(k.etiqueta) + ' demandas' : 'sem etiquetas', 'etiquetas')}
+        ${kpi('Equipe/Unidade mais empregada', sem(k.etiqueta), qtd(k.etiqueta) ? qtd(k.etiqueta) + ' demandas' : 'nenhuma informada', 'etiquetas')}
         ${kpi('Tipo mais frequente', sem(k.tipo), qtd(k.tipo) ? qtd(k.tipo) + ' demandas' : '—', 'filtro')}
         ${kpi('Dia com mais eventos', sem(k.dia), qtd(k.dia) ? qtd(k.dia) + ' dias com evento' : '—', 'agenda')}
       </section>
       <div class="rel-graficos">
-        <section class="painel"><header class="painel-cab"><h2>Por etiqueta</h2><span class="texto-3">demandas com a etiqueta</span></header>
+        <section class="painel"><header class="painel-cab"><h2>Por equipe/unidade</h2><span class="texto-3">demandas com cada tipo</span></header>
           <div class="painel-pad">${barrasHorizontais(r.etiquetas, 'Nenhuma etiqueta usada no período.')}</div></section>
         <section class="painel"><header class="painel-cab"><h2>Por tipo de evento</h2></header>
           <div class="painel-pad">${rosca(r.tipos)}</div></section>
@@ -368,7 +368,7 @@
       <section class="painel"><header class="painel-cab"><h2>Tipos de evento por mês</h2><span class="texto-3">pelo início do evento</span></header>
         ${r.meses.length ? tabelaMeses(r) : `<div class="vazio">${ICON('relatorios', 18)}<span>Sem demandas no período.</span></div>`}</section>
       <section class="painel"><header class="painel-cab"><h2>Lista detalhada</h2><span class="texto-3">${r.lista.length} ${r.lista.length === 1 ? 'demanda' : 'demandas'}</span></header>
-        ${r.lista.length ? `<div class="tabela-rolagem"><table class="tabela tabela-detalhe"><thead><tr><th>Nº</th><th>Assunto</th><th>Tipo</th><th>Período</th><th>Local</th><th>Etiquetas</th><th>Situação</th></tr></thead>
+        ${r.lista.length ? `<div class="tabela-rolagem"><table class="tabela tabela-detalhe"><thead><tr><th>Nº</th><th>Assunto</th><th>Tipo</th><th>Período</th><th>Local</th><th>Equipes/Unidades</th><th>Situação</th></tr></thead>
         <tbody>${r.lista.map(d => `<tr data-abrir="${esc(d.ID)}"><td class="num">${esc(d.Numero_Sequencial)}</td><td><strong>${esc(d.Assunto)}</strong>${d.Estande_Tiro ? ` <span class="selo selo-ambar" title="Estande de tiro">${ICON('alvo', 11)}</span>` : ''}</td>
           <td>${esc(d.Tipo_Evento)}</td><td class="nowrap">${esc(P3.fmtPeriodo(d.Data_Inicio, d.Data_Fim))}</td><td>${esc(d.Local || '')}</td>
           <td><div class="cartao-etqs">${P3.etiquetasDe(d).map(P3.chipEtiqueta).join('')}</div></td>
@@ -394,7 +394,7 @@
           <label class="campo campo-compacto rel-busca"><span>Palavra-chave</span><input type="search" id="rel-palavra" value="${esc(F.palavra)}" placeholder="Assunto, local, origem, ofício…"></label>
           <label class="interruptor"><input type="checkbox" id="rel-arq"${F.arquivadas ? ' checked' : ''}><span></span>Incluir arquivadas</label>
         </div>
-        <div class="rel-linha rel-etqs"><span class="texto-3">Etiquetas:</span>
+        <div class="rel-linha rel-etqs"><span class="texto-3">Equipes/Unidades:</span>
           ${P3.state.etiquetas.map(e => `<button class="chip-check-btn${F.etiquetas.includes(e.id) ? ' ativo' : ''}" data-etq="${esc(e.id)}"><i style="background:${esc(e.cor)}"></i>${esc(e.nome)}</button>`).join('')}
           ${F.etiquetas.length ? '<button class="link" data-limpar-etq>limpar</button>' : ''}
           <span class="espaco"></span>
