@@ -17,6 +17,11 @@
     } catch (e) { /* medição nunca atrapalha */ }
   }
 
+  function novoRid() {
+    try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  }
+
   function lerToken() {
     try { return localStorage.getItem(CHAVE); } catch (e) { return null; }
   }
@@ -44,35 +49,45 @@
         return r;
       }
 
-      // Nenhuma chamada espera para sempre: 45 s (2 min para envio de arquivos). [v6.5.4]
-      const limite = /enviar$/.test(action) ? 120000 : 45000;
-      const ctrl = window.AbortController ? new AbortController() : null;
-      const relogio = ctrl ? setTimeout(() => ctrl.abort(), limite) : null;
-      let resp;
-      try {
-        resp = await fetch(cfg.API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: action, token: this.token, data: data || {} }),
-          redirect: 'follow',
-          signal: ctrl ? ctrl.signal : undefined
-        });
-      } catch (e) {
-        clearTimeout(relogio);
+      // Nenhuma chamada espera para sempre. Se a resposta do Google não chega, o pedido é repetido
+      // uma vez com o mesmo identificador (rid): o servidor reconhece e não grava duas vezes. [v6.5.5]
+      const envio = /enviar$/.test(action);
+      const limites = envio ? [120000, 120000] : [25000, 40000];
+      const rid = novoRid();
+      const corpo = JSON.stringify({ action: action, token: this.token, data: data || {}, rid: rid });
+      let resp, ultimoErro, repetiu = false;
+      for (let tentativa = 0; tentativa < limites.length && !resp; tentativa++) {
+        if (tentativa) repetiu = true;
+        if (tentativa) window.dispatchEvent(new CustomEvent('p3:repetindo', { detail: action }));
+        const ctrl = window.AbortController ? new AbortController() : null;
+        const relogio = ctrl ? setTimeout(() => ctrl.abort(), limites[tentativa]) : null;
+        try {
+          resp = await fetch(cfg.API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: corpo,
+            redirect: 'follow',
+            signal: ctrl ? ctrl.signal : undefined
+          });
+        } catch (e) {
+          ultimoErro = e;
+          if (!tentativa) await new Promise(r => setTimeout(r, 800));
+        } finally { clearTimeout(relogio); }
+      }
+      if (!resp) {
         medir(action + ' (falhou)', Math.round(performance.now() - t0), 0);
-        if (e && e.name === 'AbortError') {
-          throw Object.assign(new Error('O servidor do Google não respondeu em ' + Math.round(limite / 1000) + ' segundos (' + action + '). Tente de novo em instantes.'), { code: 'TEMPO' });
+        if (ultimoErro && ultimoErro.name === 'AbortError') {
+          throw Object.assign(new Error('O servidor do Google não respondeu (' + action + '), nem na segunda tentativa. Verifique a internet e tente de novo em instantes.'), { code: 'TEMPO' });
         }
         throw Object.assign(new Error('Sem conexão com o servidor. Verifique sua internet.'), { code: 'REDE' });
       }
-      clearTimeout(relogio);
 
       let json;
       try { json = await resp.json(); } catch (e) {
         throw Object.assign(new Error('Resposta inválida do servidor. Confira a API_URL em js/config.js.'), { code: 'RESPOSTA' });
       }
 
-      medir(action, Math.round(performance.now() - t0), json.ms);
+      medir(repetiu ? action + ' (2ª tentativa)' : action, Math.round(performance.now() - t0), json.ms);
       if (!json.ok) {
         const err = Object.assign(new Error(json.erro || 'Erro inesperado.'), { code: json.code });
         if (json.code === 'SESSAO') {

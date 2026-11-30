@@ -5,6 +5,10 @@
   const COR_STATUS = { 'Aberto': 'selo-ambar', 'Em Análise': 'selo-indigo', 'Resolvido': 'selo-verde' };
 
   const VERSOES = [
+    { v: '6.5.5', data: 'Novembro/2026', itens: [
+      'Quando a resposta do Google se perde, o sistema repete o pedido sozinho, sem salvar nada em dobro',
+      'Kanban: ao mover vários cartões em sequência, eles vão ao servidor um de cada vez, sem congestionar',
+      'Desempenho: mostra quais ações precisaram de 2ª tentativa'] },
     { v: '6.5.4', data: 'Novembro/2026', itens: [
       'Nenhuma tela fica presa esperando o servidor: depois de 45 segundos aparece um aviso para tentar de novo',
       'A entrada mostra em que etapa está (verificando acesso / carregando os dados)'] },

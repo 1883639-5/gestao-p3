@@ -198,6 +198,7 @@
     'demanda.arquivar': 'Arquivar demanda', 'comentario.salvar': 'Comentar', 'comentarios.listar': 'Abrir comentários', 'anexos.listar': 'Listar anexos',
     'anexo.enviar': 'Enviar anexo', 'arquivo.baixar': 'Abrir arquivo', 'admin.dados': 'Abrir Administração', 'escalas.listar': 'Abrir Escalas',
     'documentos.listar': 'Abrir Documentos', 'numeracao.listar': 'Abrir Numeração', 'reuniao.salvar': 'Salvar reunião', 'logout': 'Sair' };
+  const nomeAcao = k => { const m = /^(.*?)( \((?:falhou|2ª tentativa)\))?$/.exec(k); return (NOMES_ACAO[m[1]] || m[1]) + (m[2] || ''); };
   const seg = ms => ms >= 1000 ? (ms / 1000).toFixed(1).replace('.', ',') + ' s' : ms + ' ms';
   function abaDesempenho() {
     if (!desempenho) return '<div class="skeleton" style="height:220px"></div>';
@@ -208,7 +209,7 @@
     return `<section class="painel">
         <header class="painel-cab"><h2>${ICON('velocidade', 16)} Tempo que você espera</h2><span class="texto-3">medido neste navegador · ${linhas.reduce((a, l) => a + l.n, 0)} ações</span></header>
         ${linhas.length ? `<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Ação</th><th class="num-col">Vezes</th><th class="num-col">Média</th><th class="num-col">Maior</th><th class="num-col">Servidor</th><th class="num-col">Rede + Google</th></tr></thead><tbody>
-          ${linhas.map(l => `<tr><td>${esc(NOMES_ACAO[l.acao] || l.acao)}</td><td class="num-col">${l.n}</td><td class="num-col"><span class="selo ${cor(l.media)}">${seg(l.media)}</span></td><td class="num-col">${seg(l.max)}</td><td class="num-col">${l.serv ? seg(l.serv) : '—'}</td><td class="num-col">${l.serv ? seg(Math.max(0, l.media - l.serv)) : '—'}</td></tr>`).join('')}
+          ${linhas.map(l => `<tr><td>${esc(nomeAcao(l.acao))}</td><td class="num-col">${l.n}</td><td class="num-col"><span class="selo ${cor(l.media)}">${seg(l.media)}</span></td><td class="num-col">${seg(l.max)}</td><td class="num-col">${l.serv ? seg(l.serv) : '—'}</td><td class="num-col">${l.serv ? seg(Math.max(0, l.media - l.serv)) : '—'}</td></tr>`).join('')}
         </tbody></table></div>` : `<div class="vazio">${ICON('velocidade', 18)}<span>Use o sistema um pouco e volte aqui.</span></div>`}
         <div class="painel-pad sis-acoes"><button class="btn" id="des-zerar">Zerar medição deste navegador</button></div>
       </section>

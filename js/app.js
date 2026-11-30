@@ -2,7 +2,7 @@
 (function () {
   const API = window.P3_API;
   const CFG = window.P3_CONFIG;
-  const VERSAO = '6.5.4';
+  const VERSAO = '6.5.5';
   const ASSINATURA = 'Sistema desenvolvido pela 3ª Seção do 14º BPM · Versão ' + VERSAO;
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -677,6 +677,14 @@
     P3.state = {};
     P3.telaLogin();
   };
+
+  // O Google não respondeu na 1ª tentativa e o sistema repetiu sozinho. [v6.5.5]
+  let avisouRepeticao = 0;
+  window.addEventListener('p3:repetindo', () => {
+    if (Date.now() - avisouRepeticao < 15000) return;
+    avisouRepeticao = Date.now();
+    P3.toast('O Google demorou a responder. Tentando de novo…');
+  });
 
   window.addEventListener('p3:sessao-expirada', ev => {
     P3.apagarCopia();

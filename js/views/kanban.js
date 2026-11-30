@@ -194,20 +194,43 @@
     };
   }
 
-  async function mover(id, colunaId, el) {
+  /* Movimentações vão ao servidor uma de cada vez (fila). Na tela o cartão muda na hora.
+     Se o mesmo cartão for movido de novo antes de sair da fila, só a última posição é enviada. [v6.5.5] */
+  const fila = [];
+  let processando = false;
+
+  function mover(id, colunaId, el) {
     const d = P3.state.demandas.find(x => x.ID === id);
-    const anterior = d.ID_Coluna;
+    const pendente = fila.find(f => f.id === id && !f.enviando);
+    if (pendente) pendente.colunaId = colunaId;
+    else fila.push({ id, colunaId, anterior: d.ID_Coluna });
     d.ID_Coluna = colunaId;
     desenharQuadro(el);
-    try {
-      const salvo = await P3_API.call('demanda.mover', { id, colunaId });
-      Object.assign(d, salvo);
-      P3.toast(`${d.Numero_Sequencial} movida para ${P3.coluna(colunaId).nome}.`);
-    } catch (e) {
-      d.ID_Coluna = anterior;
-      desenharQuadro(el);
-      P3.falha(e);
+    processarFila(el);
+  }
+
+  async function processarFila(el) {
+    if (processando) return;
+    processando = true;
+    while (fila.length) {
+      const item = fila[0];
+      const d = P3.state.demandas.find(x => x.ID === item.id);
+      item.enviando = true;
+      const destino = item.colunaId;
+      try {
+        if (destino !== item.anterior) {
+          const salvo = await P3_API.call('demanda.mover', { id: item.id, colunaId: destino });
+          if (d && d.ID_Coluna === destino) Object.assign(d, salvo);
+          if (d) P3.toast(`${d.Numero_Sequencial} movida para ${P3.coluna(destino).nome}.`);
+        }
+      } catch (e) {
+        if (d && d.ID_Coluna === destino) d.ID_Coluna = item.anterior;
+        if (location.hash.indexOf('#/kanban') === 0) desenharQuadro(el);
+        P3.falha(e);
+      }
+      fila.shift();
     }
+    processando = false;
   }
 
   function abrirFiltros(botao, el) {
