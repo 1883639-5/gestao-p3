@@ -44,17 +44,28 @@
         return r;
       }
 
+      // Nenhuma chamada espera para sempre: 45 s (2 min para envio de arquivos). [v6.5.4]
+      const limite = /enviar$/.test(action) ? 120000 : 45000;
+      const ctrl = window.AbortController ? new AbortController() : null;
+      const relogio = ctrl ? setTimeout(() => ctrl.abort(), limite) : null;
       let resp;
       try {
         resp = await fetch(cfg.API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ action: action, token: this.token, data: data || {} }),
-          redirect: 'follow'
+          redirect: 'follow',
+          signal: ctrl ? ctrl.signal : undefined
         });
       } catch (e) {
+        clearTimeout(relogio);
+        medir(action + ' (falhou)', Math.round(performance.now() - t0), 0);
+        if (e && e.name === 'AbortError') {
+          throw Object.assign(new Error('O servidor do Google não respondeu em ' + Math.round(limite / 1000) + ' segundos (' + action + '). Tente de novo em instantes.'), { code: 'TEMPO' });
+        }
         throw Object.assign(new Error('Sem conexão com o servidor. Verifique sua internet.'), { code: 'REDE' });
       }
+      clearTimeout(relogio);
 
       let json;
       try { json = await resp.json(); } catch (e) {

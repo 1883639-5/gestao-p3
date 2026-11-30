@@ -2,7 +2,7 @@
 (function () {
   const API = window.P3_API;
   const CFG = window.P3_CONFIG;
-  const VERSAO = '6.5.3';
+  const VERSAO = '6.5.4';
   const ASSINATURA = 'Sistema desenvolvido pela 3ª Seção do 14º BPM · Versão ' + VERSAO;
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -311,6 +311,7 @@
       const r = await API.call(acao || 'login', dados);
       if (!r.autorizado) return telaPendente(r);
       API.setToken(r.token);
+      area.innerHTML = `<div class="carregando">${spinner()} Acesso liberado. Carregando os dados…</div>`;
       await carregarSistema();
     } catch (e) {
       P3.telaLogin(e.message);
