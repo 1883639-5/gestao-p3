@@ -228,7 +228,7 @@
     },
     'config.publica'() { return { modoTeste: true }; },
     'login.teste'(d) {
-      if (d.codigo !== '1402026') throw erro('Código de teste incorreto.', 'LOGIN');
+      if (!/^\d{4,12}$/.test(String(d.codigo || ''))) throw erro('No modo demonstração, digite qualquer código de 4 a 12 números.', 'LOGIN');
       return rotas.login(d);
     },
     bootstrap() {

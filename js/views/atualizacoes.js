@@ -5,6 +5,8 @@
   const COR_STATUS = { 'Aberto': 'selo-ambar', 'Em Análise': 'selo-indigo', 'Resolvido': 'selo-verde' };
 
   const VERSOES = [
+    { v: '6.5.6', data: 'Novembro/2026', itens: [
+      'Segurança: o modo demonstração do site não traz mais o código do modo de teste'] },
     { v: '6.5.5', data: 'Novembro/2026', itens: [
       'Quando a resposta do Google se perde, o sistema repete o pedido sozinho, sem salvar nada em dobro',
       'Kanban: ao mover vários cartões em sequência, eles vão ao servidor um de cada vez, sem congestionar',
