@@ -2,7 +2,7 @@
 (function () {
   const API = window.P3_API;
   const CFG = window.P3_CONFIG;
-  const VERSAO = '6.5.6';
+  const VERSAO = '6.5.7';
   const ASSINATURA = 'Sistema desenvolvido pela 3ª Seção do 14º BPM · Versão ' + VERSAO;
 
   const $ = (s, r) => (r || document).querySelector(s);

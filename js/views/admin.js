@@ -198,8 +198,20 @@
     'demanda.arquivar': 'Arquivar demanda', 'comentario.salvar': 'Comentar', 'comentarios.listar': 'Abrir comentários', 'anexos.listar': 'Listar anexos',
     'anexo.enviar': 'Enviar anexo', 'arquivo.baixar': 'Abrir arquivo', 'admin.dados': 'Abrir Administração', 'escalas.listar': 'Abrir Escalas',
     'documentos.listar': 'Abrir Documentos', 'numeracao.listar': 'Abrir Numeração', 'reuniao.salvar': 'Salvar reunião', 'logout': 'Sair' };
-  const nomeAcao = k => { const m = /^(.*?)( \((?:falhou|2ª tentativa)\))?$/.exec(k); return (NOMES_ACAO[m[1]] || m[1]) + (m[2] || ''); };
+  const nomeAcao = k => { const m = /^(.*?)( \((?:falhou|\dª tentativa)\))?$/.exec(k); return (NOMES_ACAO[m[1]] || m[1]) + (m[2] || ''); };
   const seg = ms => ms >= 1000 ? (ms / 1000).toFixed(1).replace('.', ',') + ' s' : ms + ' ms';
+  const TIPOS_FALHA = { tempo: 'Sem resposta', corpo: 'Resposta parou no meio', rede: 'Sem conexão', resposta: 'Resposta inválida', andamento: 'Ainda em andamento' };
+  /** Tentativas perdidas neste navegador (mais novas primeiro). [v6.5.7] */
+  function painelFalhas() {
+    const todas = P3_API.falhasNavegador().slice().reverse();
+    const quando = h => { const d = new Date(h); return isNaN(d) ? '—' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }); };
+    return `<section class="painel" id="des-falhas">
+        <header class="painel-cab"><h2>${ICON('alerta', 16)} Tentativas perdidas</h2><span class="texto-3">neste navegador · ${todas.length === 200 ? 'últimas 200' : todas.length}</span></header>
+        ${todas.length ? `<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Quando</th><th>Ação</th><th class="num-col">Tentativa</th><th>O que houve</th><th class="num-col">Esperou</th><th>Google executou?</th></tr></thead><tbody>
+          ${todas.slice(0, 50).map(f => `<tr><td>${esc(quando(f.h))}</td><td>${esc(nomeAcao(f.a || ''))}</td><td class="num-col">${Number(f.n) || '—'}ª</td><td>${esc(TIPOS_FALHA[f.t] || f.t || '—')}${f.s && f.s !== 200 ? ' (' + Number(f.s) + ')' : ''}</td><td class="num-col">${seg(Number(f.ms) || 0)}</td><td>${f.x ? 'Sim, só a resposta se perdeu' : 'Não se sabe'}</td></tr>`).join('')}
+        </tbody></table></div>${todas.length > 50 ? `<p class="texto-3 painel-pad">Mostrando as 50 mais recentes.</p>` : ''}` : `<div class="vazio">${ICON('check', 18)}<span>Nenhuma tentativa perdida.</span></div>`}
+      </section>`;
+  }
   function abaDesempenho() {
     if (!desempenho) return '<div class="skeleton" style="height:220px"></div>';
     const nav = P3_API.temposNavegador();
@@ -213,6 +225,7 @@
         </tbody></table></div>` : `<div class="vazio">${ICON('velocidade', 18)}<span>Use o sistema um pouco e volte aqui.</span></div>`}
         <div class="painel-pad sis-acoes"><button class="btn" id="des-zerar">Zerar medição deste navegador</button></div>
       </section>
+      ${painelFalhas()}
       <section class="painel">
         <header class="painel-cab"><h2>${ICON('banco', 16)} Tempo do servidor (todos os usuários)</h2><span class="texto-3">${desempenho.desde ? 'desde ' + esc(P3.fmtDataHora(desempenho.desde)) + ' · últimas 6 h' : 'últimas 6 h'}</span></header>
         ${desempenho.acoes.length ? `<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Ação</th><th class="num-col">Chamadas</th><th class="num-col">Média</th><th class="num-col">Maior</th></tr></thead><tbody>

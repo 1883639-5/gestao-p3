@@ -5,6 +5,11 @@
   const COR_STATUS = { 'Aberto': 'selo-ambar', 'Em Análise': 'selo-indigo', 'Resolvido': 'selo-verde' };
 
   const VERSOES = [
+    { v: '6.5.7', data: 'Novembro/2026', itens: [
+      'Quando o Google perde um pedido, o sistema tenta de novo em cerca de 8 segundos (antes eram 25) e insiste mais vezes',
+      'Nenhuma tela fica presa quando a resposta do Google para no meio; respostas com defeito também são repetidas',
+      'Proteção reforçada contra gravação em dobro',
+      'Desempenho: registro de cada tentativa perdida (hora, ação e motivo)'] },
     { v: '6.5.6', data: 'Novembro/2026', itens: [
       'Segurança: o modo demonstração do site não traz mais o código do modo de teste'] },
     { v: '6.5.5', data: 'Novembro/2026', itens: [

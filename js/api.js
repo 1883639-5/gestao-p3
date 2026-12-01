@@ -4,6 +4,55 @@
   const DEMO = !cfg.API_URL || new URLSearchParams(location.search).has('demo');
   const CHAVE = 'p3_sessao';
   const CHAVE_TEMPOS = 'p3_tempos';
+  const CHAVE_FALHAS = 'p3_falhas';
+  const MAX_FALHAS = 200;
+  const AVISAR_APOS = 12000;                    // só avisa "tentando de novo" se a espera já incomoda
+  const PAUSAS = [300, 800, 1500, 2500];        // pausa antes de cada repetição
+
+  /** Quanto esperar em cada tentativa (ms). */
+  function limitesDe(acao) {
+    if (/enviar$/.test(acao)) return [120000, 120000];
+    if (/^(backup\.agora|demandas\.arquivarLote)$/.test(acao)) return [60000, 60000];
+    if (acao === 'arquivo.baixar') return [40000, 40000, 60000];      // até 5 MB em base64
+    if (acao === 'bootstrap') return [12000, 12000, 15000, 20000];
+    return [8000, 8000, 10000, 15000, 20000];
+  }
+
+  /** Uma tentativa. O limite vale até o fim do corpo da resposta, não só até os cabeçalhos. */
+  async function tentar(corpo, limite) {
+    const ctrl = window.AbortController ? new AbortController() : null;
+    const relogio = ctrl ? setTimeout(() => ctrl.abort(), limite) : null;
+    let resp = null;
+    try {
+      resp = await fetch(cfg.API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: corpo,
+        redirect: 'follow',
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      const txt = await resp.text();
+      try { return { json: JSON.parse(txt), status: resp.status }; } catch (e) { return { tipo: 'resposta', status: resp.status }; }
+    } catch (e) {
+      const tempo = !!(ctrl && ctrl.signal.aborted);
+      return { tipo: resp ? 'corpo' : (tempo ? 'tempo' : 'rede'), status: resp ? resp.status : 0 };
+    } finally { clearTimeout(relogio); }
+  }
+
+  function erroDe(r, acao) {
+    if (r.tipo === 'resposta') return Object.assign(new Error('O Google devolveu uma resposta inválida (' + acao + '). Tente de novo em instantes.'), { code: 'RESPOSTA' });
+    if (r.tipo === 'rede') return Object.assign(new Error('Sem conexão com o servidor. Verifique sua internet.'), { code: 'REDE' });
+    return Object.assign(new Error('O servidor do Google não respondeu (' + acao + '), mesmo depois de várias tentativas. Se estava salvando, atualize e confira antes de repetir.'), { code: 'TEMPO' });
+  }
+
+  /** Registro das tentativas perdidas, só neste navegador: hora, ação, tentativa, tipo, duração e status. [v6.5.7] */
+  function anotarFalhas(novas) {
+    if (!novas.length) return;
+    try {
+      const l = JSON.parse(localStorage.getItem(CHAVE_FALHAS) || '[]').concat(novas);
+      localStorage.setItem(CHAVE_FALHAS, JSON.stringify(l.slice(-MAX_FALHAS)));
+    } catch (e) { /* registro nunca atrapalha */ }
+  }
 
   /** Guarda no navegador o tempo de cada ação (o que o usuário sente) e o tempo do servidor. [v6.5.3] */
   function medir(acao, total, servidor) {
@@ -39,7 +88,8 @@
     temposNavegador() {
       try { return JSON.parse(localStorage.getItem(CHAVE_TEMPOS) || '{}'); } catch (e) { return {}; }
     },
-    zerarTempos() { try { localStorage.removeItem(CHAVE_TEMPOS); } catch (e) {} },
+    zerarTempos() { try { localStorage.removeItem(CHAVE_TEMPOS); localStorage.removeItem(CHAVE_FALHAS); } catch (e) {} },
+    falhasNavegador() { try { return JSON.parse(localStorage.getItem(CHAVE_FALHAS) || '[]'); } catch (e) { return []; } },
 
     async call(action, data) {
       const t0 = performance.now();
@@ -49,45 +99,33 @@
         return r;
       }
 
-      // Nenhuma chamada espera para sempre. Se a resposta do Google não chega, o pedido é repetido
-      // uma vez com o mesmo identificador (rid): o servidor reconhece e não grava duas vezes. [v6.5.5]
-      const envio = /enviar$/.test(action);
-      const limites = envio ? [120000, 120000] : [25000, 40000];
+      // Nenhuma chamada espera para sempre. O Google às vezes perde o pedido ou a resposta: quase sempre a
+      // resposta chega em 1 a 3 s, então a espera é curta e o pedido é repetido com o mesmo identificador
+      // (rid): o servidor reconhece e não grava duas vezes. [v6.5.5; esperas curtas na v6.5.7]
+      const limites = limitesDe(action);
       const rid = novoRid();
       const corpo = JSON.stringify({ action: action, token: this.token, data: data || {}, rid: rid });
-      let resp, ultimoErro, repetiu = false;
-      for (let tentativa = 0; tentativa < limites.length && !resp; tentativa++) {
-        if (tentativa) repetiu = true;
-        if (tentativa) window.dispatchEvent(new CustomEvent('p3:repetindo', { detail: action }));
-        const ctrl = window.AbortController ? new AbortController() : null;
-        const relogio = ctrl ? setTimeout(() => ctrl.abort(), limites[tentativa]) : null;
-        try {
-          resp = await fetch(cfg.API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: corpo,
-            redirect: 'follow',
-            signal: ctrl ? ctrl.signal : undefined
-          });
-        } catch (e) {
-          ultimoErro = e;
-          if (!tentativa) await new Promise(r => setTimeout(r, 800));
-        } finally { clearTimeout(relogio); }
+      const perdas = [];
+      let json = null, erro = null, tentativa = 0;
+      while (tentativa < limites.length && !json) {
+        if (tentativa && performance.now() - t0 > AVISAR_APOS) window.dispatchEvent(new CustomEvent('p3:repetindo', { detail: action }));
+        const t1 = performance.now();
+        const r = await tentar(corpo, limites[tentativa]);
+        tentativa++;
+        if (r.json && r.json.code !== 'ANDAMENTO') { json = r.json; break; }
+        erro = r.json ? Object.assign(new Error(r.json.erro), { code: 'ANDAMENTO' }) : erroDe(r, action);
+        perdas.push({ h: new Date().toISOString(), a: action, n: tentativa, t: r.json ? 'andamento' : r.tipo, ms: Math.round(performance.now() - t1), s: r.status || 0 });
+        if (tentativa >= 2 && navigator.onLine === false) break;
+        if (tentativa < limites.length) await new Promise(ok => setTimeout(ok, r.json ? 2500 : PAUSAS[tentativa - 1]));
       }
-      if (!resp) {
+      if (json && json.rep && perdas.length) perdas[0].x = 1;   // o Google já tinha executado; só a resposta se perdeu
+      anotarFalhas(perdas);
+      if (!json) {
         medir(action + ' (falhou)', Math.round(performance.now() - t0), 0);
-        if (ultimoErro && ultimoErro.name === 'AbortError') {
-          throw Object.assign(new Error('O servidor do Google não respondeu (' + action + '), nem na segunda tentativa. Verifique a internet e tente de novo em instantes.'), { code: 'TEMPO' });
-        }
-        throw Object.assign(new Error('Sem conexão com o servidor. Verifique sua internet.'), { code: 'REDE' });
+        throw erro;
       }
 
-      let json;
-      try { json = await resp.json(); } catch (e) {
-        throw Object.assign(new Error('Resposta inválida do servidor. Confira a API_URL em js/config.js.'), { code: 'RESPOSTA' });
-      }
-
-      medir(repetiu ? action + ' (2ª tentativa)' : action, Math.round(performance.now() - t0), json.ms);
+      medir(tentativa > 1 ? action + ' (' + tentativa + 'ª tentativa)' : action, Math.round(performance.now() - t0), json.ms);
       if (!json.ok) {
         const err = Object.assign(new Error(json.erro || 'Erro inesperado.'), { code: json.code });
         if (json.code === 'SESSAO') {
