@@ -16,7 +16,7 @@
     return dados.demandas.filter(d => {
       if (F.mes !== '' && String(d.Data_Recebimento).slice(5, 7) !== F.mes) return false;
       if (F.status !== 'todos' && status(d) !== F.status) return false;
-      if (termo && !P3.semAcento([d.Numero_Sequencial, d.Assunto, d.Num_Oficio, d.Origem, d.E_Protocolo].join(' ')).includes(termo)) return false;
+      if (termo && !P3.semAcento([d.Numero_Sequencial, d.Assunto, d.Num_Oficio, d.Num_SISGCOP, d.Origem, d.E_Protocolo].join(' ')).includes(termo)) return false;
       return true;
     }).sort((a, b) => Number(b.Seq) - Number(a.Seq));
   }

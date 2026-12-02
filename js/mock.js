@@ -32,7 +32,7 @@
     seq++;
     return Object.assign({
       ID: 'demo-' + seq, Seq: String(seq), Ano: ano, Numero_Sequencial: pad(seq).padStart(3, '0') + '/' + ano,
-      Data_Recebimento: dia(-20 + seq), Num_Oficio: 'Of. ' + (100 + seq * 7) + '/' + ano, E_Protocolo: seq % 2 ? '23.' + (481000 + seq * 13) + '-' + seq : '',
+      Data_Recebimento: dia(-20 + seq), Num_Oficio: seq === 2 ? '' : 'Of. ' + (100 + seq * 7) + '/' + ano, Num_SISGCOP: seq % 5 === 2 ? ano + '/00' + (12300 + seq) : '', E_Protocolo: seq % 2 ? '23.' + (481000 + seq * 13) + '-' + seq : '',
       Data_Oficio: dia(-22 + seq), Responsavel: seq % 3 ? '2º Ten. Delogo' : 'Sgt. Andrade', Prazo: '', Descricao: '',
       Estande_Tiro: false, Arquivado: false, Excluido: false, Efetivo_Solicitado: '',
       Criado_Por: 'admin@demo', Criado_Em: dia(-20 + seq, 9, 12), Atualizado_Por: '', Atualizado_Em: ''
@@ -235,7 +235,7 @@
       const r = { usuario: sessao, colunas: colunas.filter(c => c.ativa !== false), etiquetas, tipos, versao: '6.5.3', hoje: dia(0), janelaConsultor: 7,
         termosPendentes: !termosAceitos[sessao.email] && !(usuariosDemo.find(u => u.email === sessao.email) || {}).termosEm };
       if (sessao.perfil === 'Consultor') {
-        const campos = ['ID', 'Numero_Sequencial', 'Assunto', 'Tipo_Evento', 'Modalidades', 'Local', 'Data_Inicio', 'Data_Fim', 'Datas_Extras', 'ID_Coluna', 'Descricao', 'Estande_Tiro'];
+        const campos = ['ID', 'Numero_Sequencial', 'Assunto', 'Tipo_Evento', 'Modalidades', 'Local', 'Data_Inicio', 'Data_Fim', 'Datas_Extras', 'ID_Coluna', 'Descricao', 'Estande_Tiro', 'Num_SISGCOP'];
         r.demandas = demandas.filter(d => d.ID_Coluna === 'col_3' && !d.Arquivado && !d.Excluido && d.Tipo_Evento !== 'Reunião' && naJanela(d))
           .map(d => { const o = {}; campos.forEach(c => { o[c] = d[c]; }); return o; });
       } else {

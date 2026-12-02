@@ -343,6 +343,8 @@
       </header>
 
       <div class="painel-rolagem">
+        ${d.Num_SISGCOP ? `<div class="det-sisgcop"><div><span>Nº SISGCOP</span><strong>${esc(d.Num_SISGCOP)}</strong></div>
+          <button type="button" class="btn btn-pequeno" id="det-copiar-sisgcop">Copiar</button></div>` : ''}
         <section class="det-secao">
           <h3>Evento</h3>
           ${campo('Período', esc(P3.fmtDataHora(d.Data_Inicio)) + ' → ' + esc(P3.fmtDataHora(d.Data_Fim)), 'relogio')}
@@ -409,6 +411,11 @@
     const camada = P3.abrirCamada({ tipo: 'painel', classe: 'painel-lateral', titulo: d.Assunto, html });
     if ($('#det-anexos', camada.el)) carregarAnexos(camada.el, d);
     carregarComentarios(camada.el, d);
+    const copiar = $('#det-copiar-sisgcop', camada.el);
+    if (copiar) copiar.onclick = async () => {
+      try { await navigator.clipboard.writeText(d.Num_SISGCOP); P3.toast('Nº SISGCOP copiado.'); }
+      catch (e) { P3.toast('Não foi possível copiar. Selecione o número e copie.', 'erro'); }
+    };
 
     if (!gestor) return;
     desenharReunioes(camada.el, d);
@@ -493,7 +500,8 @@
           <legend>Documento</legend>
           <div class="grade-campos">
             <label class="campo"><span>Data de recebimento *</span><input type="date" name="Data_Recebimento" value="${f('Data_Recebimento')}" required></label>
-            <label class="campo"><span>Nº do ofício *</span><input name="Num_Oficio" value="${f('Num_Oficio')}" required autofocus placeholder="Ex.: Of. 123/2026"></label>
+            <label class="campo"><span>Nº do ofício</span><input name="Num_Oficio" value="${f('Num_Oficio')}" autofocus placeholder="Opcional — ex.: Of. 123/2026"></label>
+            <label class="campo"><span>Nº SISGCOP</span><input name="Num_SISGCOP" value="${f('Num_SISGCOP')}" maxlength="300" placeholder="Opcional"></label>
             <label class="campo"><span>E-protocolo</span><input name="E_Protocolo" value="${f('E_Protocolo')}" placeholder="Opcional"></label>
             <label class="campo"><span>Data do documento</span><input type="date" name="Data_Oficio" value="${f('Data_Oficio')}"></label>
             <label class="campo campo-largo"><span>Origem / solicitante *</span><input name="Origem" value="${f('Origem')}" required placeholder="Ex.: Prefeitura Municipal"></label>
@@ -678,7 +686,7 @@
       }
 
       const dados = {};
-      ['Data_Recebimento', 'Num_Oficio', 'E_Protocolo', 'Data_Oficio', 'Origem', 'Assunto', 'Tipo_Evento',
+      ['Data_Recebimento', 'Num_Oficio', 'Num_SISGCOP', 'E_Protocolo', 'Data_Oficio', 'Origem', 'Assunto', 'Tipo_Evento',
         'Efetivo_Solicitado', 'Data_Inicio', 'Data_Fim', 'Local', 'ID_Coluna', 'Responsavel', 'Prazo', 'Descricao']
         .forEach(n => { dados[n] = val(n).trim(); });
       dados.Modalidades = $$('input[name=etq]:checked', form).map(i => i.value).join(',');

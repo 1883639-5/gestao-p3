@@ -11,7 +11,7 @@
   const DESTAQUE = '#D98A00';
 
   const ano = new Date().getFullYear();
-  const F = { ini: ano + '-01-01', fim: ano + '-12-31', coluna: '', tipo: '', palavra: '', arquivadas: false, etiquetas: [] };
+  const F = { ini: ano + '-01-01', fim: ano + '-12-31', coluna: '', tipo: '', palavra: '', arquivadas: false, etiquetas: [], sisgcop: false };
   let ultimo = null;
 
   /* ---------- Cálculo ---------- */
@@ -28,12 +28,13 @@
       if (F.fim && dIni(d) > F.fim) return false;
       if (F.coluna && d.ID_Coluna !== F.coluna) return false;
       if (F.tipo && d.Tipo_Evento !== F.tipo) return false;
+      if (F.sisgcop && !d.Num_SISGCOP) return false;
       if (F.etiquetas.length) {
         const ids = String(d.Modalidades || '').split(',');
         if (!F.etiquetas.some(id => ids.includes(id))) return false;
       }
       if (t) {
-        const alvo = P3.semAcento([d.Numero_Sequencial, d.Assunto, d.Local, d.Origem, d.Num_Oficio, d.E_Protocolo,
+        const alvo = P3.semAcento([d.Numero_Sequencial, d.Assunto, d.Local, d.Origem, d.Num_Oficio, d.Num_SISGCOP, d.E_Protocolo,
           d.Descricao, d.Responsavel, d.Tipo_Evento, P3.etiquetasDe(d).map(e => e.nome).join(' ')].join(' '));
         if (!alvo.includes(t)) return false;
       }
@@ -160,7 +161,7 @@
 
   function linhasDetalhe(lista) {
     return lista.map(d => ({
-      num: d.Numero_Sequencial, assunto: d.Assunto, tipo: d.Tipo_Evento,
+      num: d.Numero_Sequencial, sisgcop: d.Num_SISGCOP || '', assunto: d.Assunto, tipo: d.Tipo_Evento,
       ini: P3.fmtDataHora(d.Data_Inicio), fim: P3.fmtDataHora(d.Data_Fim), local: d.Local || '',
       etiquetas: P3.etiquetasDe(d).map(e => e.nome).join(', '), situacao: ((P3.coluna(d.ID_Coluna) || {}).nome || '') + (d.Arquivado ? ' (arquivada)' : ''),
       efetivo: d.Efetivo_Solicitado || '', estande: d.Estande_Tiro ? 'Sim' : ''
@@ -175,6 +176,7 @@
     if (F.tipo) p.push('Tipo: ' + F.tipo);
     if (F.etiquetas.length) p.push('Etiquetas: ' + F.etiquetas.map(id => ((P3.state.etiquetas || []).find(e => e.id === id) || {}).nome).join(', '));
     if (F.palavra.trim()) p.push('Palavra: "' + F.palavra.trim() + '"');
+    if (F.sisgcop) p.push('Só com Nº SISGCOP');
     p.push(F.arquivadas ? 'Inclui arquivadas' : 'Sem arquivadas');
     return p.join(' · ');
   }
@@ -193,11 +195,11 @@
   function exportarCSV(r) {
     const q = v => { const s = String(v == null ? '' : v).replace(/\r?\n/g, ' '); return /[;"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const cab = ['Nº', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Equipes/Unidades', 'Situação', 'Efetivo', 'Estande de tiro',
-      'Recebimento', 'Nº Ofício', 'E-protocolo', 'Origem', 'Responsável', 'Prazo', 'Descrição'];
+      'Recebimento', 'Nº Ofício', 'E-protocolo', 'Nº SISGCOP', 'Origem', 'Responsável', 'Prazo', 'Descrição'];
     const linhas = r.lista.map(d => {
       const x = linhasDetalhe([d])[0];
       return [x.num, x.assunto, x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo, x.estande,
-        P3.fmtData(d.Data_Recebimento), d.Num_Oficio, d.E_Protocolo, d.Origem, d.Responsavel, d.Prazo ? P3.fmtData(d.Prazo) : '', d.Descricao];
+        P3.fmtData(d.Data_Recebimento), d.Num_Oficio, d.E_Protocolo, d.Num_SISGCOP, d.Origem, d.Responsavel, d.Prazo ? P3.fmtData(d.Prazo) : '', d.Descricao];
     });
     const csv = '﻿' + [cab].concat(linhas).map(l => l.map(q).join(';')).join('\r\n');
     baixar(new Blob([csv], { type: 'text/csv;charset=utf-8' }), nomeArquivo('csv'));
@@ -304,9 +306,9 @@
     titulo(`Lista detalhada (${r.lista.length})`, y);
     doc.autoTable(Object.assign({}, estilo, {
       startY: y + 3,
-      head: [['Nº', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Equipes/Unidades', 'Situação', 'Efetivo']],
-      body: linhasDetalhe(r.lista).map(x => [x.num, x.assunto + (x.estande ? ' (estande)' : ''), x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo]),
-      columnStyles: { 0: { cellWidth: 17 }, 1: { cellWidth: 58 }, 3: { cellWidth: 24 }, 4: { cellWidth: 24 } }
+      head: [['Nº', 'SISGCOP', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Equipes/Unidades', 'Situação', 'Efetivo']],
+      body: linhasDetalhe(r.lista).map(x => [x.num, x.sisgcop, x.assunto + (x.estande ? ' (estande)' : ''), x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo]),
+      columnStyles: { 0: { cellWidth: 17 }, 1: { cellWidth: 22 }, 2: { cellWidth: 50 }, 4: { cellWidth: 23 }, 5: { cellWidth: 23 } }
     }));
 
     // Rodapé paginado
@@ -336,7 +338,7 @@
       <h2>Tipos por mês</h2>${tab(['Tipo'].concat(r.meses.map(rotMes)).concat(['Total']), r.matriz.map(l => [l.nome].concat(l.porMes).concat([l.porMes.reduce((s, v) => s + v, 0)])))}
       <h2>Etiquetas</h2>${tab(['Etiqueta', 'Demandas'], r.etiquetas.map(e => [e.nome, e.n]))}
       <h2>Dias da semana</h2>${tab(['Dia', 'Dias com evento'], ORDEM_SEMANA.map(i => [SEMANA[i], r.semana[i]]))}
-      <h2>Lista detalhada (${r.lista.length})</h2>${tab(['Nº', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Etiquetas', 'Situação', 'Efetivo'], linhasDetalhe(r.lista).map(x => [x.num, x.assunto, x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo]))}
+      <h2>Lista detalhada (${r.lista.length})</h2>${tab(['Nº', 'SISGCOP', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Etiquetas', 'Situação', 'Efetivo'], linhasDetalhe(r.lista).map(x => [x.num, x.sisgcop, x.assunto, x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo]))}
       <footer>${esc(P3.ASSINATURA)}</footer><script>setTimeout(function(){print()},300)<\/script></body></html>`);
     w.document.close();
   }
@@ -392,6 +394,7 @@
           <label class="campo campo-compacto"><span>Situação</span><select id="rel-coluna"><option value="">Todas</option>${P3.state.colunas.map(c => `<option value="${esc(c.id)}"${F.coluna === c.id ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
           <label class="campo campo-compacto"><span>Tipo</span><select id="rel-tipo"><option value="">Todos</option>${P3.state.tipos.map(t => `<option${F.tipo === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
           <label class="campo campo-compacto rel-busca"><span>Palavra-chave</span><input type="search" id="rel-palavra" value="${esc(F.palavra)}" placeholder="Assunto, local, origem, ofício…"></label>
+          <label class="interruptor"><input type="checkbox" id="rel-sisgcop"${F.sisgcop ? ' checked' : ''}><span></span>Só com Nº SISGCOP</label>
           <label class="interruptor"><input type="checkbox" id="rel-arq"${F.arquivadas ? ' checked' : ''}><span></span>Incluir arquivadas</label>
         </div>
         <div class="rel-linha rel-etqs"><span class="texto-3">Equipes/Unidades:</span>
@@ -409,6 +412,7 @@
     $('#rel-fim', el).onchange = ev => { F.fim = ev.target.value; re(); };
     $('#rel-coluna', el).onchange = ev => { F.coluna = ev.target.value; re(); };
     $('#rel-tipo', el).onchange = ev => { F.tipo = ev.target.value; re(); };
+    $('#rel-sisgcop', el).onchange = ev => { F.sisgcop = ev.target.checked; re(); };
     $('#rel-arq', el).onchange = ev => { F.arquivadas = ev.target.checked; re(); };
     let t; $('#rel-palavra', el).oninput = ev => { clearTimeout(t); t = setTimeout(() => { F.palavra = ev.target.value; re(); }, 200); };
     $$('[data-etq]', el).forEach(b => b.onclick = () => {

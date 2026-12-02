@@ -36,7 +36,7 @@
         if (!F.etiquetas.some(e => ids.includes(e))) return false;
       }
       if (termo) {
-        const alvo = P3.semAcento([d.Numero_Sequencial, d.Assunto, d.Num_Oficio, d.Origem, d.Local, d.E_Protocolo, d.Responsavel].join(' '));
+        const alvo = P3.semAcento([d.Numero_Sequencial, d.Assunto, d.Num_Oficio, d.Num_SISGCOP, d.Origem, d.Local, d.E_Protocolo, d.Responsavel].join(' '));
         if (!alvo.includes(termo)) return false;
       }
       return true;
@@ -61,6 +61,7 @@
         <span class="num">${esc(d.Numero_Sequencial)}</span>
         <span class="cartao-tipo">${esc(d.Tipo_Evento)}</span>
         ${d.Estande_Tiro ? `<span class="selo selo-ambar" title="Estande de tiro">${ICON('alvo', 12)}</span>` : ''}
+        ${d.Num_SISGCOP ? `<span class="selo selo-ambar" title="Nº SISGCOP ${esc(d.Num_SISGCOP)}">SISGCOP</span>` : ''}
         <span class="cartao-clipe" title="Anexos"${(P3.state.anexos || {})[d.ID] ? '' : ' hidden'}>${ICON('clipe', 12)}<b>${(P3.state.anexos || {})[d.ID] || 0}</b></span>
         <span class="cartao-clipe cartao-com" title="Comentários"${(P3.state.comentarios || {})[d.ID] ? '' : ' hidden'}>${ICON('comentario', 12)}<b>${(P3.state.comentarios || {})[d.ID] || 0}</b></span>
         ${(P3.state.reunioes || []).some(r => r.idDemanda === d.ID && r.dataHora >= P3.hojeYmd()) ? `<span class="selo selo-indigo" title="Reunião prévia agendada">${ICON('reuniao', 12)}</span>` : ''}
