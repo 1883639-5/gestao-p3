@@ -1,7 +1,7 @@
 /* Service worker do Sistema P/3 — permite instalar como aplicativo.
    Estratégia: sempre busca na rede (dados sempre atuais); se estiver sem internet,
    usa a última cópia das telas do site. Dados da planilha (Apps Script) NUNCA são guardados. */
-const CACHE = 'p3-v6.5.7';
+const CACHE = 'p3-v6.5.8';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', ev => ev.waitUntil(
