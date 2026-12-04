@@ -111,8 +111,12 @@
       if (error) throw Object.assign(new Error('Não foi possível validar o login do Google. Tente novamente.'), { code: 'LOGIN' });
     }
     // Modo de teste: sessão anônima do Supabase; o banco confere o código e guarda o perfil dessa sessão.
+    // Reaproveita a sessão anônima que já existe: cada sessão nova é um usuário a mais no Supabase,
+    // que limita quantas são criadas por hora (no quartel todos saem pelo mesmo endereço).
     if (action === 'login.teste') {
-      const { error } = await sb.auth.signInAnonymously();
+      const atual = await sb.auth.getSession().catch(() => null);
+      const sessao = atual && atual.data && atual.data.session;
+      const { error } = sessao && sessao.user && sessao.user.is_anonymous ? { error: null } : await sb.auth.signInAnonymously();
       if (error) throw Object.assign(new Error('Não foi possível entrar no modo de teste agora. Tente de novo em instantes.'), { code: 'LOGIN' });
     }
     const nome = action.replace(/\./g, '_').toLowerCase();
