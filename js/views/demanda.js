@@ -441,7 +441,7 @@
           ${campo('Local', esc(d.Local), 'local')}
           ${campo('Efetivo solicitado', esc(d.Efetivo_Solicitado), 'usuarios')}
           ${d.Estande_Tiro ? campo('Estande de tiro', 'Reservado para esta instrução', 'alvo') : ''}
-          ${etqs.length ? `<div class="det-campo">${ICON('etiquetas', 15)}<div><span>Tipo de Equipes/Unidades</span><div class="cartao-etqs">${etqs.map(P3.chipEtiqueta).join('')}</div></div></div>` : ''}
+          ${etqs.length ? `<div class="det-campo">${ICON('etiquetas', 15)}<div><span>Tipo de Equipes/Unidades</span><div class="cartao-etqs">${etqs.map(e => { const n = Number(P3.equipesMapa(d)[e.id]) || 0; return n > 1 ? P3.chipEtiqueta(e).replace(/<\/span>$/, ` <b class="chip-qtd" title="${n} equipes no Mapa Força">×${n}</b></span>`) : P3.chipEtiqueta(e); }).join('')}</div></div></div>` : ''}
         </section>
 
         ${gestor ? `
@@ -565,6 +565,13 @@
     </div>`;
   }
   /** Converte as linhas do formulário em [{i, f}] (fim antes do início = termina no dia seguinte). */
+  /** Equipes por etiqueta no Mapa Força ({"etq_2": 2}); texto vazio ou inválido → {}. [v6.6 etapa 6] */
+  P3.equipesMapa = d => {
+    try { const o = JSON.parse((d && d.Equipes_Mapa) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+  };
+  /** Etiqueta conta no Mapa Força? (só com os grupos no bootstrap, isto é, fora da demonstração) */
+  const contaNoMapa = e => !!(P3.state.gruposMapa && e && e.grupoMapa && P3.state.gruposMapa.some(g => g.id === e.grupoMapa && g.ativo));
+
   function lerExtras(box) {
     return $$('.fm-extra', box).map(l => {
       const data = $('[data-x=data]', l).value, hi = $('[data-x=hi]', l).value, hf = $('[data-x=hf]', l).value;
@@ -622,7 +629,9 @@
           <div class="campo"><span>Tipo de Equipes/Unidades</span>
             <div class="chips-escolha">${P3.state.etiquetas.filter(e => e.ativa !== false || selecionadas.includes(e.id)).map(e => `
               <label class="chip-check"><input type="checkbox" name="etq" value="${esc(e.id)}"${selecionadas.includes(e.id) ? ' checked' : ''}><i style="background:${esc(e.cor)}"></i>${esc(e.nome)}</label>`).join('')}</div>
+            <div class="fm-mapa-eq" id="fm-mapa-eq" hidden></div>
           </div>
+          <div id="fm-mapa" aria-live="polite"></div>
           <div id="fm-estande" hidden>
             <label class="interruptor"><input type="checkbox" name="Estande_Tiro"${d.Estande_Tiro ? ' checked' : ''}><span></span>Usará o estande de tiro</label>
             <div id="fm-conflito"></div>
@@ -695,7 +704,7 @@
     const val = n => form.elements[n].value;
     const boxExtras = $('#fm-extras-lista', camada.el);
     const ligarExtras = () => {
-      $$('[data-tirar-extra]', boxExtras).forEach(b => b.onclick = () => { b.closest('.fm-extra').remove(); sujo = true; atualizarEstande(); });
+      $$('[data-tirar-extra]', boxExtras).forEach(b => b.onclick = () => { b.closest('.fm-extra').remove(); sujo = true; atualizarEstande(); conferirMapa(); });
       $$('.fm-extra', boxExtras).forEach(l => l.oninput = () => {
         const hi = $('[data-x=hi]', l).value, hf = $('[data-x=hf]', l).value;
         $('.fm-extra-nota', l).hidden = !(hi && hf && hf <= hi);
@@ -738,6 +747,52 @@
         <label class="check"><input type="checkbox" id="fm-ciente"> Estou ciente do conflito e quero salvar mesmo assim</label></div></div>` : '';
     }
 
+    /* ---------- Mapa Força [v6.6 etapa 6]: equipes por etiqueta e conferência dos turnos ---------- */
+    const eqVals = Object.assign({}, P3.equipesMapa(d));
+    const etqMarcadas = () => $$('input[name=etq]:checked', form).map(i => i.value);
+    const etqConta = () => etqMarcadas().map(id => P3.state.etiquetas.find(e => e.id === id)).filter(contaNoMapa);
+    function desenharEquipes() {
+      const box = $('#fm-mapa-eq', camada.el), lista = etqConta();
+      $$('[data-eq]', box).forEach(i => { eqVals[i.dataset.eq] = i.value; });
+      box.hidden = !lista.length;
+      box.innerHTML = lista.length ? `<span class="texto-3">Equipes no Mapa Força</span>${lista.map(e => `<label class="fm-eq"><i style="background:${esc(e.cor)}"></i>${esc(e.nome)}
+        <input type="number" min="1" max="99" inputmode="numeric" data-eq="${esc(e.id)}" value="${esc(String(eqVals[e.id] || 1))}" aria-label="Equipes de ${esc(e.nome)}"></label>`).join('')}` : '';
+    }
+    const lerEquipes = () => {
+      const o = {};
+      $$('#fm-mapa-eq [data-eq]', camada.el).forEach(i => { o[i.dataset.eq] = Number(i.value); });
+      return o;
+    };
+    let mapaTimer = null, mapaSeq = 0, mapaPromessa = null;
+    function conferirMapa() {
+      clearTimeout(mapaTimer);
+      mapaTimer = setTimeout(() => { mapaTimer = null; mapaPromessa = rodarConferencia(); }, 400);
+    }
+    async function rodarConferencia() {
+      const box = $('#fm-mapa', camada.el), seq = ++mapaSeq;
+      const ini = val('Data_Inicio'), fim = val('Data_Fim');
+      if (!P3.state.gruposMapa || !etqConta().length || !ini || !fim || fim < ini) { box.innerHTML = ''; return; }
+      let linhas;
+      try {
+        linhas = await P3_API.call('mapa.conferir', { ID: novo ? '' : d.ID, Data_Inicio: ini, Data_Fim: fim,
+          Datas_Extras: lerExtras(boxExtras).filter(x => !x.erro), Modalidades: etqMarcadas().join(','), Equipes_Mapa: lerEquipes() });
+      } catch (e) {
+        if (seq === mapaSeq) box.innerHTML = `<p class="texto-3 fm-mapa-falha">${ICON('alerta', 14)} Não foi possível conferir o Mapa Força agora. Você pode salvar mesmo assim.</p>`;
+        return;
+      }
+      if (seq !== mapaSeq || !Array.isArray(linhas)) return; // resposta velha
+      const ruins = linhas.filter(l => l.conflito), boas = linhas.filter(l => !l.conflito);
+      const quando = l => `${l.data.slice(8, 10)}/${l.data.slice(5, 7)} ${l.nomeTurno}`;
+      const LIM = 6;
+      box.innerHTML = !linhas.length ? '' : `<div class="fm-mapa ${ruins.length ? 'aviso aviso-perigo' : 'fm-mapa-ok'}">${ICON(ruins.length ? 'alerta' : 'check', 16)}<div>
+        <strong>${ruins.length ? 'Conflito no Mapa Força' : 'Mapa Força: há equipes livres'}</strong>
+        <ul>${ruins.map(l => `<li class="ruim">${esc(l.mensagem)}</li>`).join('')}${boas.slice(0, LIM).map(l => `<li class="bom">${esc(l.nomeGrupo)} · ${esc(quando(l))}: lançadas ${l.lancadas}, empenhadas ${l.empenhadas}, livres ${Math.max(l.livres, 0)}</li>`).join('')}${boas.length > LIM ? `<li class="texto-3">+${boas.length - LIM} turno(s) sem conflito</li>` : ''}</ul>
+        ${ruins.length ? '<label class="check"><input type="checkbox" id="fm-ciente-mapa"> Estou ciente e quero salvar mesmo assim</label>' : ''}</div></div>`;
+    }
+    desenharEquipes();
+    if (P3.state.gruposMapa) mapaPromessa = rodarConferencia();
+    form.addEventListener('input', ev => { if (ev.target.dataset.eq || ev.target.dataset.x) conferirMapa(); });
+
     form.addEventListener('input', () => { sujo = true; });
     form.elements.Secao_OS.addEventListener('change', () => { sujo = true; });
     form.addEventListener('change', ev => {
@@ -745,6 +800,8 @@
       const n = ev.target.name;
       if (n === 'Data_Recebimento') atualizarNumero();
       if (['Tipo_Evento', 'Estande_Tiro', 'Data_Inicio', 'Data_Fim'].includes(n) || ev.target.dataset.x) atualizarEstande();
+      if (n === 'etq') desenharEquipes();
+      if (['Data_Inicio', 'Data_Fim', 'etq'].includes(n) || ev.target.dataset.x || ev.target.dataset.eq) conferirMapa();
       if (n === 'Data_Inicio' && !val('Data_Fim') && val('Data_Inicio')) {
         const ini = P3.parse(val('Data_Inicio'));
         ini.setHours(ini.getHours() + 4);
@@ -771,6 +828,13 @@
       if (!msg && extras.some(x => x.erro)) msg = 'Dias não corridos: preencha data, início e fim de cada dia (ou remova a linha).';
       const ciente = $('#fm-ciente', camada.el);
       if (!msg && ciente && !ciente.checked) msg = 'Confirme que está ciente do conflito no estande de tiro.';
+      const equipes = lerEquipes();
+      if (!msg && Object.values(equipes).some(n => !Number.isInteger(n) || n < 1 || n > 99)) msg = 'Número de equipes inválido.';
+      // Conferência ainda pendente: espera o resultado antes de decidir (o aviso pode pedir confirmação).
+      if (!msg && mapaTimer) { clearTimeout(mapaTimer); mapaTimer = null; mapaPromessa = rodarConferencia(); }
+      if (!msg && mapaPromessa) { try { await mapaPromessa; } catch (e) {} }
+      const cienteMapa = $('#fm-ciente-mapa', camada.el);
+      if (!msg && cienteMapa && !cienteMapa.checked) msg = 'Confirme que está ciente do conflito no Mapa Força.';
       const temReu = $('#fm-tem-reu', camada.el).checked;
       const reu = temReu ? lerReuniao($('#fm-reu', camada.el), 'reu_', formatoReu()) : null;
       if (!msg && reu && reu.erro) msg = 'Reunião prévia: ' + reu.erro;
@@ -788,6 +852,7 @@
       dados.Modalidades = $$('input[name=etq]:checked', form).map(i => i.value).join(',');
       dados.Estande_Tiro = dados.Tipo_Evento === 'Instrução' && form.elements.Estande_Tiro.checked;
       dados.Datas_Extras = extras;
+      if (P3.state.gruposMapa) dados.Equipes_Mapa = equipes;
       if (!novo) dados.ID = d.ID;
 
       const btn = $('#fm-salvar', camada.el);

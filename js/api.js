@@ -87,7 +87,7 @@
      O erro vem com o código no hint (SESSAO, VALIDACAO…). Leituras: 10 s e uma repetição.
      Gravações levam um _rid e são repetidas até 3 vezes com o mesmo _rid: se a resposta se perdeu,
      o banco devolve a resposta já dada sem gravar de novo. [v6.6 etapa 4] */
-  const SO_LEITURA = /^(bootstrap|config\.publica|arquivo\.baixar|usuario\.historico|[a-z]+\.(listar|dados))$/;
+  const SO_LEITURA = /^(bootstrap|config\.publica|arquivo\.baixar|usuario\.historico|[a-z]+\.(listar|dados|conferir))$/;
 
   async function rpcUmaVez(nome, data, limite) {
     const ctrl = new AbortController();

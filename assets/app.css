@@ -781,6 +781,19 @@ span.status-select i { position: static; }
 .mg-ordem { display: flex; flex-direction: column; }
 .mg-ordem .btn-icone { width: 26px; height: 18px; }
 .etq-mapa { min-width: 200px; }
+.fm-mapa-eq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; }
+.fm-mapa-eq > span { flex-basis: 100%; font-size: 12.5px; }
+.fm-eq { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 4px 3px 10px; border: 1px solid var(--borda); border-radius: 999px; }
+.fm-eq i { width: 8px; height: 8px; border-radius: 50%; }
+.campo .fm-eq input { width: 56px; height: 28px; padding: 0 6px; border-radius: 999px; text-align: center; }
+#fm-mapa:not(:empty) { margin-top: 12px; }
+.fm-mapa ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+.fm-mapa li + li { margin-top: 2px; }
+.fm-mapa-ok { display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--sucesso) 45%, transparent); background: color-mix(in srgb, var(--sucesso) 10%, transparent); }
+.fm-mapa-ok > svg { color: var(--sucesso); flex: none; margin-top: 2px; }
+.fm-mapa .check { margin-top: 8px; }
+.fm-mapa-falha { display: flex; align-items: center; gap: 6px; margin: 0; }
+.chip-qtd { font-family: var(--mono); font-weight: 600; margin-left: 2px; }
 @media (max-width: 768px) {
   .mf-acoes { width: 100%; margin-left: 0; }
   .mf-acoes .btn { flex: 1; justify-content: center; }
