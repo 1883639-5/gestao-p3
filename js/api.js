@@ -8,9 +8,12 @@
   const sb = SUPA ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_CHAVE, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   }) : null;
-  const CHAVE = 'p3_sessao';
-  const CHAVE_TEMPOS = 'p3_tempos';
-  const CHAVE_FALHAS = 'p3_falhas';
+  // O site oficial e o ambiente de teste ficam no mesmo endereço (github.io) e dividem o armazenamento do
+  // navegador: no teste, tudo que é guardado leva outro prefixo, para um não derrubar nem mostrar o outro. [v6.6]
+  const PREFIXO = cfg.AMBIENTE === 'teste' ? 'p3t_' : 'p3_';
+  const CHAVE = PREFIXO + 'sessao';
+  const CHAVE_TEMPOS = PREFIXO + 'tempos';
+  const CHAVE_FALHAS = PREFIXO + 'falhas';
   const MAX_FALHAS = 200;
   const AVISAR_APOS = 12000;                    // só avisa "tentando de novo" se a espera já incomoda
   const PAUSAS = [300, 800, 1500, 2500];        // pausa antes de cada repetição
@@ -123,8 +126,11 @@
     medir(perdas.length ? action + ' (2ª tentativa)' : action, Math.round(performance.now() - t0), 0);
     if (r.error) {
       // Só os erros do sistema trazem um código no hint (SESSAO, VALIDACAO…); o Supabase usa o hint para dicas em inglês.
-      const codigo = /^[A-Z_]+$/.test(r.error.hint || '') ? r.error.hint : 'ERRO';
-      const msg = r.error.code === 'PGRST202' ? 'Esta função ainda não está disponível no ambiente de teste.'
+      // Sessão do Supabase perdida ou vencida: o pedido vai sem login e o banco recusa antes de conferir o usuário.
+      const semSessao = r.status === 401 || /^(42501|PGRST301|PGRST303)$/.test(r.error.code || '');
+      const codigo = semSessao ? 'SESSAO' : /^[A-Z_]+$/.test(r.error.hint || '') ? r.error.hint : 'ERRO';
+      const msg = semSessao ? 'Sessão expirada. Entre novamente.'
+        : r.error.code === 'PGRST202' ? 'Esta função ainda não está disponível no ambiente de teste.'
         : (r.error.message || 'Erro inesperado.');
       const err = Object.assign(new Error(msg), { code: codigo });
       if (err.code === 'SESSAO') {
@@ -146,6 +152,8 @@
     demo: DEMO,
     supabase: SUPA,
     token: DEMO ? null : lerToken(),
+    /** Nome no armazenamento do navegador, com o prefixo do ambiente (p3_ no oficial, p3t_ no teste). */
+    chave: nome => PREFIXO + nome,
 
     setToken(t) {
       this.token = t;

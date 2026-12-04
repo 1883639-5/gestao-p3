@@ -425,7 +425,7 @@
   P3.spinner = spinner;
 
   /* Cópia local dos dados: o sistema abre na hora e atualiza em seguida. Apagada ao sair. [v6.5.3] */
-  const CHAVE_COPIA = 'p3_copia';
+  const CHAVE_COPIA = API.chave('copia');   // p3t_copia no ambiente de teste [v6.6]
   function lerCopia() {
     if (API.demo || !API.token) return null;
     try {
