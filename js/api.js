@@ -110,6 +110,11 @@
       const { error } = await sb.auth.signInWithIdToken({ provider: 'google', token: data.credential, nonce: data.nonce });
       if (error) throw Object.assign(new Error('Não foi possível validar o login do Google. Tente novamente.'), { code: 'LOGIN' });
     }
+    // Modo de teste: sessão anônima do Supabase; o banco confere o código e guarda o perfil dessa sessão.
+    if (action === 'login.teste') {
+      const { error } = await sb.auth.signInAnonymously();
+      if (error) throw Object.assign(new Error('Não foi possível entrar no modo de teste agora. Tente de novo em instantes.'), { code: 'LOGIN' });
+    }
     const nome = action.replace(/\./g, '_').toLowerCase();
     const leitura = SO_LEITURA.test(action);
     // O token do Google só serve para entrar no Supabase: não vai para o banco.
@@ -153,7 +158,9 @@
       throw err;
     }
     const resp = r.data;
-    if (action === 'login' && resp && resp.autorizado) resp.token = 'sb:' + resp.usuario.email;   // a cópia local fica ligada ao usuário
+    // Código de teste errado volta como resposta (para o banco contar a tentativa) e vira erro aqui.
+    if (action === 'login.teste' && resp && resp.autorizado === false) throw Object.assign(new Error(resp.erro || 'Código de teste incorreto.'), { code: 'LOGIN' });
+    if (/^login(\.teste)?$/.test(action) && resp && resp.autorizado) resp.token = 'sb:' + resp.usuario.email;   // a cópia local fica ligada ao usuário
     return resp;
   }
 
