@@ -359,6 +359,20 @@
   /** Primeiro acesso de quem ainda não tem permissão: nome completo, nome de guerra e função. */
   function formularioAcesso(r) {
     $('.login-nota').innerHTML = '';
+    // No Supabase a seção é obrigatória: sem a lista (falha ao abrir a tela), busca de novo antes do formulário. [v6.6]
+    if (API.supabase && !P3.SECOES) {
+      $('#login-area').innerHTML = `<div class="carregando">${spinner()} Carregando…</div>`;
+      API.call('config.publica').then(cfg => {
+        P3.SECOES = (cfg && cfg.secoes) || null;
+        if (!P3.SECOES) throw new Error('sem seções');
+        formularioAcesso(r);
+      }).catch(() => {
+        $('#login-area').innerHTML = `<div class="aviso aviso-perigo">${ICON('alerta', 16)}<span>Não foi possível carregar o formulário. Verifique a internet e tente de novo.</span></div>
+          <button class="btn btn-primario btn-bloco" id="pedido-tentar">Tentar de novo</button>`;
+        $('#pedido-tentar').onclick = () => formularioAcesso(r);
+      });
+      return;
+    }
     $('#login-area').innerHTML = `
       <form class="pedido form" id="pedido" novalidate>
         <div class="pedido-cab"><h2>Pedir acesso</h2><span class="pendente-email">${esc(r.email)}</span></div>

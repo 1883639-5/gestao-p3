@@ -67,7 +67,7 @@
         <span class="texto-3">Pediu acesso em ${esc(P3.fmtDataHora(s.dataHora))} · função pedida: <b>${esc(s.perfilSolicitado || '—')}</b>${s.secaoSolicitada ? ` · seção: <b>${esc(s.secaoSolicitada)}</b>` : ''}</span></div></div>
         <div class="solicitacao-acoes">
           <label class="sol-perfil"><span class="texto-3">Liberar como</span>${selectPerfil(s.perfilSolicitado || 'Consultor', 'class="select-compacto" data-perfil-sol')}</label>
-          ${secoes() ? `<label class="sol-perfil"><span class="texto-3">Seção</span>${selectSecao(s.secaoSolicitada, 'class="select-compacto" data-secao-sol')}</label>` : ''}
+          ${secoes() ? `<label class="sol-perfil"><span class="texto-3">Seção</span>${selectSecao(s.secaoSolicitada, 'class="select-compacto" data-secao-sol', s.secaoSolicitada ? '' : 'Escolha…')}</label>` : ''}
           <button class="btn" data-recusar>Recusar</button>
           <button class="btn btn-primario" data-aprovar>${ICON('check', 16)} Aprovar</button>
         </div>
@@ -301,7 +301,7 @@
       await executar(el, 'usuario.salvar', { email: u.email, nome: f.elements.nome.value.trim(), nomeGuerra: f.elements.nomeGuerra.value.trim(), perfil: u.perfil, ativo: u.ativo, secao: f.elements.secao ? f.elements.secao.value || undefined : undefined }, 'Usuário atualizado.');
       if (u.email === P3.state.usuario.email) {
         const eu = dados.usuarios.find(x => x.email === u.email);
-        if (eu) { P3.state.usuario.nome = eu.nome; P3.state.usuario.nomeGuerra = eu.nomeGuerra; $$('[data-nome-usuario]').forEach(x => { x.textContent = P3.nomeExibicao(eu); }); }
+        if (eu) { P3.state.usuario.nome = eu.nome; P3.state.usuario.nomeGuerra = eu.nomeGuerra; if (eu.secao) P3.state.usuario.secao = eu.secao; $$('[data-nome-usuario]').forEach(x => { x.textContent = P3.nomeExibicao(eu); }); }
       }
     };
   }
@@ -359,6 +359,8 @@
       $('[data-aprovar]', card).onclick = () => {
         const perfil = $('[data-perfil-sol]', card).value;
         const sec = $('[data-secao-sol]', card);
+        // Pedido sem seção: o Administrador escolhe (nada vem marcado por engano). [v6.6]
+        if (sec && !sec.value) { P3.toast('Escolha a seção antes de aprovar.', 'erro'); sec.focus(); return; }
         executar(el, 'solicitacao.aprovar', { email, perfil, secao: sec ? sec.value : undefined }, `${email} liberado como ${perfil}${sec ? ' · ' + sec.value : ''}.`);
       };
       $('[data-recusar]', card).onclick = async () => {

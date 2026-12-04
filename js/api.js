@@ -5,7 +5,9 @@
   const PEDIU_DEMO = new URLSearchParams(location.search).has('demo');
   const SUPA = !!cfg.SUPABASE_URL && !PEDIU_DEMO;
   const DEMO = !SUPA && (!cfg.API_URL || PEDIU_DEMO);
-  const sb = SUPA ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_CHAVE, {
+  // Se a biblioteca do Supabase não carregou (rede ruim), a página abre e cada chamada pede para atualizar.
+  const BIBLIOTECA = SUPA && !!window.supabase && typeof window.supabase.createClient === 'function';
+  const sb = BIBLIOTECA ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_CHAVE, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   }) : null;
   // O site oficial e o ambiente de teste ficam no mesmo endereço (github.io) e dividem o armazenamento do
@@ -83,7 +85,8 @@
   /* ---------- Supabase (v6.6) ----------
      Cada ação vira uma função do banco: 'demanda.salvar' → rpc('demanda_salvar', { dados }).
      O erro vem com o código no hint (SESSAO, VALIDACAO…). Leituras: 10 s e uma repetição.
-     Gravações não são repetidas sozinhas (a proteção contra gravar duas vezes vem na etapa 4). */
+     Gravações levam um _rid e são repetidas até 3 vezes com o mesmo _rid: se a resposta se perdeu,
+     o banco devolve a resposta já dada sem gravar de novo. [v6.6 etapa 4] */
   const SO_LEITURA = /^(bootstrap|config\.publica|arquivo\.baixar|usuario\.historico|[a-z]+\.(listar|dados))$/;
 
   async function rpcUmaVez(nome, data, limite) {
@@ -99,21 +102,31 @@
   }
 
   async function callSupabase(api, action, data, t0) {
+    if (!sb) {
+      throw Object.assign(new Error('Não foi possível carregar o sistema. Verifique a internet e atualize a página.'), { code: 'CARREGAR' });
+    }
+    data = data || {};
     if (action === 'login' && data.credential) {
       const { error } = await sb.auth.signInWithIdToken({ provider: 'google', token: data.credential, nonce: data.nonce });
       if (error) throw Object.assign(new Error('Não foi possível validar o login do Google. Tente novamente.'), { code: 'LOGIN' });
     }
     const nome = action.replace(/\./g, '_').toLowerCase();
-    const limites = SO_LEITURA.test(action) ? [10000, 15000] : [20000];
+    const leitura = SO_LEITURA.test(action);
+    // O token do Google só serve para entrar no Supabase: não vai para o banco.
+    const dados = Object.assign({}, data);
+    delete dados.credential;
+    delete dados.nonce;
+    if (!leitura) dados._rid = novoRid();
+    const limites = leitura ? [10000, 15000] : [12000, 15000, 20000];
     const perdas = [];
     let r = null;
     try {
       for (let i = 0; i < limites.length; i++) {
         const t1 = performance.now();
-        r = await rpcUmaVez(nome, data, limites[i]);
+        r = await rpcUmaVez(nome, dados, limites[i]);
         if (!r.perdida) break;
         perdas.push({ h: new Date().toISOString(), a: action, n: i + 1, t: r.perdida, ms: Math.round(performance.now() - t1), s: 0 });
-        if (i + 1 < limites.length) await new Promise(ok => setTimeout(ok, PAUSAS[0]));
+        if (i + 1 < limites.length) await new Promise(ok => setTimeout(ok, PAUSAS[i]));
       }
     } finally {
       if (action === 'logout') await sb.auth.signOut().catch(() => {});
