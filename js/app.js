@@ -216,6 +216,7 @@
     if (API.demo) return escolhaPerfil(area, false);
     area.innerHTML = `<div class="carregando">${spinner()} Carregando…</div>`;
     API.call('config.publica').then(cfg => {
+      P3.SECOES = (cfg && cfg.secoes) || null;   // v6.6: só o Supabase manda a lista de seções
       if (cfg && cfg.modoTeste) escolhaPerfil(area, true);
       else loginGoogle(area, escuro);
     }).catch(() => loginGoogle(area, escuro));
@@ -272,10 +273,13 @@
       return;
     }
     area.innerHTML = `<div id="gbtn" class="gbtn"><div class="skeleton" style="height:44px;width:260px;border-radius:22px"></div></div>`;
-    carregarGoogle().then(() => {
+    // v6.6: com o Supabase, o Google recebe o resumo (SHA-256) de um nonce e o Supabase confere com o nonce puro.
+    const nonce = API.supabase ? novoNonce() : null;
+    Promise.all([carregarGoogle(), nonce ? sha256Hex(nonce) : null]).then(([, resumo]) => {
       google.accounts.id.initialize({
         client_id: CFG.GOOGLE_CLIENT_ID,
-        callback: r => { credencial = r.credential; entrar({ credential: r.credential }); },
+        callback: r => { credencial = r.credential; entrar(nonce ? { credential: r.credential, nonce } : { credential: r.credential }); },
+        ...(resumo ? { nonce: resumo } : {}),
         ux_mode: 'popup',
         auto_select: false,
         cancel_on_tap_outside: true
@@ -289,6 +293,16 @@
       area.innerHTML = `<div class="aviso aviso-alerta">${ICON('alerta', 16)}<span>Não foi possível carregar o login do Google. Verifique sua conexão.</span></div>`;
     });
   };
+
+  function novoNonce() {
+    const b = new Uint8Array(24);
+    crypto.getRandomValues(b);
+    return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  }
+  async function sha256Hex(txt) {
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+    return Array.from(new Uint8Array(h), x => x.toString(16).padStart(2, '0')).join('');
+  }
 
   let googlePromise = null, credencial = null;
   function carregarGoogle() {
@@ -353,7 +367,8 @@
         <fieldset class="campo pedido-funcoes"><legend>Função (tipo de usuário) *</legend>
           ${FUNCOES_PEDIDO.map(f => `<label class="pedido-funcao"><input type="radio" name="perfil" value="${f.id}"><span><strong>${f.id}</strong><small>${esc(f.txt)}</small></span></label>`).join('')}
         </fieldset>
-        <p class="texto-3 pedido-nota">O Administrador confere o pedido e pode ajustar a função antes de liberar.</p>
+        ${P3.SECOES ? `<label class="campo"><span>Seção *</span><select name="secao"><option value="">Escolha…</option>${P3.SECOES.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>` : ''}
+        <p class="texto-3 pedido-nota">O Administrador confere o pedido e pode ajustar a função${P3.SECOES ? ' e a seção' : ''} antes de liberar.</p>
         <div id="pedido-erro"></div>
         <button class="btn btn-primario btn-bloco" id="pedido-ok">${ICON('enviar', 16)} Enviar pedido</button>
         <button type="button" class="btn btn-bloco" onclick="P3.telaLogin()">Cancelar</button>
@@ -367,10 +382,12 @@
       if (nome.split(/\s+/).length < 2) return erro('Informe o nome completo.');
       if (!nomeGuerra) return erro('Informe o nome de guerra.');
       if (!p) return erro('Escolha a função.');
+      const secao = f.elements.secao ? f.elements.secao.value : undefined;
+      if (f.elements.secao && !secao) return erro('Escolha a sua seção.');
       const btn = $('#pedido-ok');
       btn.disabled = true; btn.innerHTML = spinner() + ' Enviando…';
       try {
-        const resp = await API.call('acesso.solicitar', { credential: credencial, nome, nomeGuerra, perfil: p.value });
+        const resp = await API.call('acesso.solicitar', { credential: credencial, nome, nomeGuerra, perfil: p.value, secao });
         if (resp.motivo === 'liberado') return P3.telaLogin('Seu acesso já está liberado. Entre novamente.');
         telaPendente(resp);
       } catch (e) {
@@ -696,6 +713,9 @@
 
   /* ---------- Início ---------- */
   P3.iniciar = function () {
+    if (CFG.AMBIENTE === 'teste' && !$('.faixa-teste')) {
+      document.body.insertAdjacentHTML('afterbegin', '<div class="faixa-teste" role="note">AMBIENTE DE TESTE — o que for lançado aqui não vale</div>');
+    }
     if (API.token) carregarSistema();
     else P3.telaLogin();
   };

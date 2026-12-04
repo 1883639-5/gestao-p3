@@ -1225,3 +1225,8 @@ button.doc-cat:hover { color: var(--destaque); }
   .topo-marca .brasao { height: 32px; width: auto; }
   .atualizando { display: none; }
 }
+
+/* v6.6: faixa do ambiente de teste (só quando P3_CONFIG.AMBIENTE = 'teste') */
+.faixa-teste { position: sticky; top: 0; z-index: 9999; background: var(--destaque); color: var(--destaque-tinta); text-align: center; font-weight: 700; font-size: 12px; letter-spacing: .02em; padding: 4px 12px; }
+.grade-novo-5 { grid-template-columns: 1.3fr 1.3fr 1fr 170px 130px auto; }
+@media (max-width: 768px) { .grade-novo-5 { grid-template-columns: 1fr; } }

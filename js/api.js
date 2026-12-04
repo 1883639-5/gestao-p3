@@ -1,7 +1,13 @@
-/* Comunicação com o back-end (Apps Script). Sem API_URL, usa o modo demonstração. */
+/* Comunicação com o back-end: Supabase (v6.6, quando houver SUPABASE_URL) ou Apps Script (API_URL).
+   Sem nenhum dos dois, usa o modo demonstração. */
 (function () {
   const cfg = window.P3_CONFIG;
-  const DEMO = !cfg.API_URL || new URLSearchParams(location.search).has('demo');
+  const PEDIU_DEMO = new URLSearchParams(location.search).has('demo');
+  const SUPA = !!cfg.SUPABASE_URL && !PEDIU_DEMO;
+  const DEMO = !SUPA && (!cfg.API_URL || PEDIU_DEMO);
+  const sb = SUPA ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_CHAVE, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+  }) : null;
   const CHAVE = 'p3_sessao';
   const CHAVE_TEMPOS = 'p3_tempos';
   const CHAVE_FALHAS = 'p3_falhas';
@@ -71,12 +77,74 @@
     return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
   }
 
+  /* ---------- Supabase (v6.6) ----------
+     Cada ação vira uma função do banco: 'demanda.salvar' → rpc('demanda_salvar', { dados }).
+     O erro vem com o código no hint (SESSAO, VALIDACAO…). Leituras: 10 s e uma repetição.
+     Gravações não são repetidas sozinhas (a proteção contra gravar duas vezes vem na etapa 4). */
+  const SO_LEITURA = /^(bootstrap|config\.publica|arquivo\.baixar|usuario\.historico|[a-z]+\.(listar|dados))$/;
+
+  async function rpcUmaVez(nome, data, limite) {
+    const ctrl = new AbortController();
+    const relogio = setTimeout(() => ctrl.abort(), limite);
+    try {
+      const r = await sb.rpc(nome, { dados: data }).abortSignal(ctrl.signal);
+      if (r.error && !r.status) return { perdida: ctrl.signal.aborted ? 'tempo' : 'rede' };
+      return r;
+    } catch (e) {
+      return { perdida: ctrl.signal.aborted ? 'tempo' : 'rede' };
+    } finally { clearTimeout(relogio); }
+  }
+
+  async function callSupabase(api, action, data, t0) {
+    if (action === 'login' && data.credential) {
+      const { error } = await sb.auth.signInWithIdToken({ provider: 'google', token: data.credential, nonce: data.nonce });
+      if (error) throw Object.assign(new Error('Não foi possível validar o login do Google. Tente novamente.'), { code: 'LOGIN' });
+    }
+    const nome = action.replace(/\./g, '_');
+    const limites = SO_LEITURA.test(action) ? [10000, 15000] : [20000];
+    const perdas = [];
+    let r = null;
+    try {
+      for (let i = 0; i < limites.length; i++) {
+        const t1 = performance.now();
+        r = await rpcUmaVez(nome, data, limites[i]);
+        if (!r.perdida) break;
+        perdas.push({ h: new Date().toISOString(), a: action, n: i + 1, t: r.perdida, ms: Math.round(performance.now() - t1), s: 0 });
+        if (i + 1 < limites.length) await new Promise(ok => setTimeout(ok, PAUSAS[0]));
+      }
+    } finally {
+      if (action === 'logout') await sb.auth.signOut().catch(() => {});
+    }
+    anotarFalhas(perdas);
+    if (r.perdida) {
+      medir(action + ' (falhou)', Math.round(performance.now() - t0), 0);
+      throw erroDe({ tipo: r.perdida }, action);
+    }
+    medir(perdas.length ? action + ' (2ª tentativa)' : action, Math.round(performance.now() - t0), 0);
+    if (r.error) {
+      // Só os erros do sistema trazem um código no hint (SESSAO, VALIDACAO…); o Supabase usa o hint para dicas em inglês.
+      const codigo = /^[A-Z_]+$/.test(r.error.hint || '') ? r.error.hint : 'ERRO';
+      const msg = r.error.code === 'PGRST202' ? 'Esta função ainda não está disponível no ambiente de teste.'
+        : (r.error.message || 'Erro inesperado.');
+      const err = Object.assign(new Error(msg), { code: codigo });
+      if (err.code === 'SESSAO') {
+        api.setToken(null);
+        window.dispatchEvent(new CustomEvent('p3:sessao-expirada', { detail: err.message }));
+      }
+      throw err;
+    }
+    const resp = r.data;
+    if (action === 'login' && resp && resp.autorizado) resp.token = 'sb:' + resp.usuario.email;   // a cópia local fica ligada ao usuário
+    return resp;
+  }
+
   function lerToken() {
     try { return localStorage.getItem(CHAVE); } catch (e) { return null; }
   }
 
   const API = {
     demo: DEMO,
+    supabase: SUPA,
     token: DEMO ? null : lerToken(),
 
     setToken(t) {
@@ -98,6 +166,7 @@
         medir(action, Math.round(performance.now() - t0), 0);
         return r;
       }
+      if (SUPA) return callSupabase(this, action, data || {}, t0);
 
       // Nenhuma chamada espera para sempre. O Google às vezes perde o pedido ou a resposta: quase sempre a
       // resposta chega em 1 a 3 s, então a espera é curta e o pedido é repetido com o mesmo identificador

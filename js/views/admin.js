@@ -13,6 +13,13 @@
     return `<select ${attrs || ''}>${PERFIS.map(p => `<option${p === atual ? ' selected' : ''}>${p}</option>`).join('')}</select>`;
   }
 
+  /* Seção do usuário (v6.6): só aparece quando o servidor manda a lista (Supabase). */
+  const secoes = () => (dados && dados.secoes) || null;
+  function selectSecao(atual, attrs, vazio) {
+    return `<select ${attrs || ''}>${vazio ? `<option value="">${vazio}</option>` : ''}${secoes().map(s => `<option${s === atual ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>`;
+  }
+  const comSecao = (nome, secao) => secao ? `${nome} – ${secao}` : nome;
+
   function abaUsuarios() {
     const eu = P3.state.usuario.email;
     const lista = dados.usuarios.slice().sort((a, b) => (b.ativo - a.ativo) || PERFIS.indexOf(a.perfil) - PERFIS.indexOf(b.perfil) || String(a.nome || a.email).localeCompare(b.nome || b.email));
@@ -20,11 +27,12 @@
     return `
       <form class="painel form-linha" id="ad-novo">
         <div class="painel-cab"><h2>Liberar acesso</h2><span class="texto-3">A pessoa entra com o próprio e-mail (de preferência o institucional)</span></div>
-        <div class="grade-novo grade-novo-4">
+        <div class="grade-novo grade-novo-4${secoes() ? ' grade-novo-5' : ''}">
           <label class="campo"><span>Nome completo</span><input name="nome" maxlength="120" placeholder="Ex.: João da Silva Santos"></label>
           <label class="campo"><span>E-mail</span><input type="email" name="email" required placeholder="usuario@pm.pr.gov.br"></label>
           <label class="campo"><span>Nome de guerra</span><input name="nomeGuerra" maxlength="40" placeholder="Ex.: Silva"></label>
           <label class="campo"><span>Tipo de usuário</span>${selectPerfil('Operador', 'name="perfil"')}</label>
+          ${secoes() ? `<label class="campo"><span>Seção</span>${selectSecao('', 'name="secao" required', 'Escolha…')}</label>` : ''}
           <button class="btn btn-primario" type="submit">${ICON('plus', 16)} Adicionar</button>
         </div>
         <ul class="texto-3 perfis-ajuda">${PERFIS.map(p => `<li><b>${p}:</b> ${esc(DESC[p] || '')}</li>`).join('')}</ul>
@@ -36,10 +44,10 @@
           ${lista.map(u => `
           <div class="usuario-linha${u.ativo ? '' : ' inativo'}" data-email="${esc(u.email)}">
             ${P3.avatar(u, 36)}
-            <div class="usuario-dados"><strong>${esc(P3.nomeExibicao(u) || '—')}${u.nomeGuerra ? '' : ' <span class="selo selo-ambar" title="Sem nome de guerra: a saudação usa o primeiro nome">sem nome de guerra</span>'}${u.email === eu ? ' <span class="selo">você</span>' : ''}</strong>
+            <div class="usuario-dados"><strong>${esc(comSecao(P3.nomeExibicao(u) || '—', u.secao))}${secoes() && !u.secao ? ' <span class="selo selo-ambar" title="Defina a seção em Editar">sem seção</span>' : ''}${u.nomeGuerra ? '' : ' <span class="selo selo-ambar" title="Sem nome de guerra: a saudação usa o primeiro nome">sem nome de guerra</span>'}${u.email === eu ? ' <span class="selo">você</span>' : ''}</strong>
               <span>${esc(u.nome || '—')}</span><span class="texto-3">${esc(u.email)}</span></div>
             <div class="usuario-acesso texto-3">${u.ultimoAcesso ? 'Último acesso ' + esc(P3.fmtDataHora(u.ultimoAcesso)) : 'Nunca acessou'}${u.termosEm ? '<br>Termos aceitos ' + esc(P3.fmtData(u.termosEm)) : '<br>Termos ainda não aceitos'}</div>
-            <button class="btn-icone" data-editar-u title="Editar nome e nome de guerra">${ICON('lapis', 16)}</button>
+            <button class="btn-icone" data-editar-u title="Editar nome, nome de guerra${secoes() ? ' e seção' : ''}">${ICON('lapis', 16)}</button>
             <button class="btn-icone" data-hist title="Histórico deste usuário">${ICON('historico', 16)}</button>
             ${selectPerfil(u.perfil, `class="select-compacto" data-perfil${u.email === eu ? ' disabled' : ''}`)}
             <label class="interruptor" title="${u.ativo ? 'Ativo' : 'Inativo'}"><input type="checkbox" data-ativo${u.ativo ? ' checked' : ''}${u.email === eu ? ' disabled' : ''}><span></span><em>${u.ativo ? 'Ativo' : 'Inativo'}</em></label>
@@ -56,9 +64,10 @@
     return `<div class="solicitacoes">${dados.solicitacoes.map(s => `
       <article class="painel solicitacao" data-email="${esc(s.email)}">
         <div class="solicitacao-topo">${P3.avatar(s, 44)}<div><strong>${esc(s.nomeGuerra || s.nome || s.email)}</strong><span>${esc(s.nome || '')}</span><span>${esc(s.email)}</span>
-        <span class="texto-3">Pediu acesso em ${esc(P3.fmtDataHora(s.dataHora))} · função pedida: <b>${esc(s.perfilSolicitado || '—')}</b></span></div></div>
+        <span class="texto-3">Pediu acesso em ${esc(P3.fmtDataHora(s.dataHora))} · função pedida: <b>${esc(s.perfilSolicitado || '—')}</b>${s.secaoSolicitada ? ` · seção: <b>${esc(s.secaoSolicitada)}</b>` : ''}</span></div></div>
         <div class="solicitacao-acoes">
           <label class="sol-perfil"><span class="texto-3">Liberar como</span>${selectPerfil(s.perfilSolicitado || 'Consultor', 'class="select-compacto" data-perfil-sol')}</label>
+          ${secoes() ? `<label class="sol-perfil"><span class="texto-3">Seção</span>${selectSecao(s.secaoSolicitada, 'class="select-compacto" data-secao-sol')}</label>` : ''}
           <button class="btn" data-recusar>Recusar</button>
           <button class="btn btn-primario" data-aprovar>${ICON('check', 16)} Aprovar</button>
         </div>
@@ -248,7 +257,7 @@
   async function abrirHistorico(u) {
     const c = P3.abrirCamada({
       classe: 'modal-grande', titulo: 'Histórico de ' + (u.nome || u.email),
-      html: `<header class="modal-cab"><div><h2 class="modal-titulo">Histórico de ${esc(P3.nomeExibicao(u))}</h2><span class="num-previsto">${esc(u.nome || '')} · ${esc(u.email)}</span></div>
+      html: `<header class="modal-cab"><div><h2 class="modal-titulo">Histórico de ${esc(comSecao(P3.nomeExibicao(u), u.secao))}</h2><span class="num-previsto">${esc(u.nome || '')} · ${esc(u.email)}</span></div>
           <button type="button" class="btn-icone" data-fechar title="Fechar">${ICON('x', 20)}</button></header>
         <div class="modal-corpo"><label class="busca hist-busca">${ICON('search', 16)}<input type="search" id="hist-busca" placeholder="Filtrar ações (ex.: Login, Comentou, Moveu)…"></label>
           <div id="hist-lista"><div class="skeleton" style="height:240px"></div></div></div>
@@ -278,6 +287,7 @@
         <form class="modal-corpo form" id="eu-form" novalidate>
           <label class="campo"><span>Nome completo</span><input name="nome" maxlength="120" value="${esc(u.nome || '')}"></label>
           <label class="campo"><span>Nome de guerra</span><input name="nomeGuerra" maxlength="40" value="${esc(u.nomeGuerra || '')}" placeholder="Em branco: a saudação usa o primeiro nome"></label>
+          ${secoes() ? `<label class="campo"><span>Seção</span>${selectSecao(u.secao || '', 'name="secao"', u.secao ? '' : 'Escolha…')}</label>` : ''}
           <p class="texto-3">A saudação fica “${esc(new Date().getHours() < 12 ? 'Bom dia' : new Date().getHours() < 18 ? 'Boa tarde' : 'Boa noite')}, <b id="eu-previa">${esc(P3.nomeExibicao(u))}</b>”.</p>
         </form>
         <footer class="modal-rodape"><button type="button" class="btn" data-fechar>Cancelar</button>
@@ -288,7 +298,7 @@
     f.onsubmit = async ev => {
       ev.preventDefault();
       c.fechar();
-      await executar(el, 'usuario.salvar', { email: u.email, nome: f.elements.nome.value.trim(), nomeGuerra: f.elements.nomeGuerra.value.trim(), perfil: u.perfil, ativo: u.ativo }, 'Usuário atualizado.');
+      await executar(el, 'usuario.salvar', { email: u.email, nome: f.elements.nome.value.trim(), nomeGuerra: f.elements.nomeGuerra.value.trim(), perfil: u.perfil, ativo: u.ativo, secao: f.elements.secao ? f.elements.secao.value || undefined : undefined }, 'Usuário atualizado.');
       if (u.email === P3.state.usuario.email) {
         const eu = dados.usuarios.find(x => x.email === u.email);
         if (eu) { P3.state.usuario.nome = eu.nome; P3.state.usuario.nomeGuerra = eu.nomeGuerra; $$('[data-nome-usuario]').forEach(x => { x.textContent = P3.nomeExibicao(eu); }); }
@@ -329,7 +339,7 @@
     if (novo) novo.onsubmit = async ev => {
       ev.preventDefault();
       const f = novo.elements;
-      await executar(el, 'usuario.salvar', { email: f.email.value.trim(), nome: f.nome.value.trim(), nomeGuerra: f.nomeGuerra.value.trim(), perfil: f.perfil.value, ativo: true }, 'Acesso liberado para ' + f.email.value.trim() + '.');
+      await executar(el, 'usuario.salvar', { email: f.email.value.trim(), nome: f.nome.value.trim(), nomeGuerra: f.nomeGuerra.value.trim(), perfil: f.perfil.value, ativo: true, secao: f.secao ? f.secao.value : undefined }, 'Acesso liberado para ' + f.email.value.trim() + '.');
     };
 
     $$('.usuario-linha', el).forEach(linha => {
@@ -348,7 +358,8 @@
       const email = card.dataset.email;
       $('[data-aprovar]', card).onclick = () => {
         const perfil = $('[data-perfil-sol]', card).value;
-        executar(el, 'solicitacao.aprovar', { email, perfil }, `${email} liberado como ${perfil}.`);
+        const sec = $('[data-secao-sol]', card);
+        executar(el, 'solicitacao.aprovar', { email, perfil, secao: sec ? sec.value : undefined }, `${email} liberado como ${perfil}${sec ? ' · ' + sec.value : ''}.`);
       };
       $('[data-recusar]', card).onclick = async () => {
         if (await P3.confirmar('Recusar acesso?', `${email} não poderá entrar no sistema. Se tentar de novo, um novo pedido aparecerá aqui.`, 'Recusar', true)) {
