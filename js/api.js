@@ -103,7 +103,7 @@
       const { error } = await sb.auth.signInWithIdToken({ provider: 'google', token: data.credential, nonce: data.nonce });
       if (error) throw Object.assign(new Error('Não foi possível validar o login do Google. Tente novamente.'), { code: 'LOGIN' });
     }
-    const nome = action.replace(/\./g, '_');
+    const nome = action.replace(/\./g, '_').toLowerCase();
     const limites = SO_LEITURA.test(action) ? [10000, 15000] : [20000];
     const perdas = [];
     let r = null;
