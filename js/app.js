@@ -185,6 +185,7 @@
     { id: 'inicio', rotulo: 'Início', icone: 'hoje', perfis: ['Consultor'], grupo: 'Operacional' },
     { id: 'kanban', rotulo: 'Kanban', icone: 'kanban', perfis: GEST, grupo: 'Operacional' },
     { id: 'agenda', rotulo: 'Agenda', icone: 'agenda', perfis: TODOS, grupo: 'Operacional' },
+    { id: 'mapa', rotulo: 'Mapa Força', icone: 'usuarios', perfis: GEST, grupo: 'Operacional' },
     { id: 'numeracao', rotulo: 'Numeração', icone: 'numeracao', perfis: GEST, grupo: 'Operacional' },
     { id: 'escalas', rotulo: 'Escalas', icone: 'escalas', perfis: TODOS, grupo: 'Publicações' },
     { id: 'documentos', rotulo: 'Documentos', icone: 'documentos', perfis: TODOS, grupo: 'Publicações' },

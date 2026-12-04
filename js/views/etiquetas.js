@@ -18,17 +18,29 @@
   }
   const corDe = (form, nome) => { const r = form.querySelector(`input[name="${nome}"]:checked`); return r ? r.value : PALETA[0]; };
 
+  /* Mapa Força [v6.6 etapa 6]: a que grupo a etiqueta conta. Sem grupos no bootstrap (demonstração), não aparece. */
+  function seletorMapa(atual) {
+    const gs = P3.state.gruposMapa;
+    if (!gs) return '';
+    const opcoes = gs.filter(g => g.ativo || g.id === atual)
+      .map(g => `<option value="${esc(g.id)}"${g.id === atual ? ' selected' : ''}>${esc(g.nome)}${g.ativo ? '' : ' (inativo)'}</option>`).join('');
+    return `<label class="campo etq-mapa"><span>Conta no Mapa Força como</span><select name="grupoMapa"><option value="">Não conta</option>${opcoes}</select></label>`;
+  }
+  const nomeGrupo = id => { const g = (P3.state.gruposMapa || []).find(x => x.id === id); return g ? g.nome : ''; };
+  const comMapa = (form, dados) => (form.elements.grupoMapa ? Object.assign(dados, { grupoMapa: form.elements.grupoMapa.value }) : dados);
+
   function linha(e) {
     if (editando === e.id) {
       return `<form class="etq-linha editando" data-id="${esc(e.id)}">
         <input class="etq-nome-inp" name="nome" value="${esc(e.nome)}" maxlength="40" required autofocus>
         ${paleta('cor_' + e.id, e.cor)}
+        ${seletorMapa(e.grupoMapa || '')}
         <div class="etq-acoes"><button type="button" class="btn btn-pequeno" data-cancelar>Cancelar</button><button class="btn btn-primario btn-pequeno">Salvar</button></div>
       </form>`;
     }
     return `<div class="etq-linha${e.ativa ? '' : ' inativo'}" data-id="${esc(e.id)}">
       <span class="etq-amostra" style="background:${esc(e.cor)}"></span>
-      <span class="etq-nome"><strong>${esc(e.nome)}</strong><span class="texto-3">${e.usos ? `${e.usos} ${e.usos === 1 ? 'demanda' : 'demandas'}` : 'Sem uso'}</span></span>
+      <span class="etq-nome"><strong>${esc(e.nome)}</strong><span class="texto-3">${e.usos ? `${e.usos} ${e.usos === 1 ? 'demanda' : 'demandas'}` : 'Sem uso'}${e.grupoMapa && nomeGrupo(e.grupoMapa) ? ` · Mapa Força: ${esc(nomeGrupo(e.grupoMapa))}` : ''}</span></span>
       <label class="interruptor" title="Inativa não aparece para novas demandas nem nos filtros"><input type="checkbox" data-ativa${e.ativa ? ' checked' : ''}><span></span><em>${e.ativa ? 'Ativa' : 'Inativa'}</em></label>
       <button class="btn-icone" data-editar title="Editar">${ICON('lapis', 16)}</button>
       <button class="btn-icone" data-excluir title="${e.usos ? 'Em uso: desative em vez de excluir' : 'Excluir'}"${e.usos ? ' disabled' : ''}>${ICON('lixo', 16)}</button>
@@ -43,6 +55,7 @@
         <div class="etq-nova-corpo">
           <label class="campo"><span>Nome</span><input name="nome" maxlength="40" required placeholder="Ex.: Canil"></label>
           <div class="campo"><span>Cor</span>${paleta('cor_nova', PALETA[0])}</div>
+          ${seletorMapa('')}
           <button class="btn btn-primario" type="submit">${ICON('plus', 16)} Adicionar</button>
         </div>
       </form>
@@ -56,7 +69,7 @@
     const nova = $('#etq-nova', el);
     nova.onsubmit = ev => {
       ev.preventDefault();
-      executar(el, 'etiqueta.salvar', { nome: nova.elements.nome.value.trim(), cor: corDe(nova, 'cor_nova') }, `"${nova.elements.nome.value.trim()}" criado.`);
+      executar(el, 'etiqueta.salvar', comMapa(nova, { nome: nova.elements.nome.value.trim(), cor: corDe(nova, 'cor_nova') }), `"${nova.elements.nome.value.trim()}" criado.`);
     };
 
     $$('.etq-linha', el).forEach(l => {
@@ -66,7 +79,7 @@
         $('[data-cancelar]', l).onclick = () => { editando = null; desenhar(el); };
         l.onsubmit = ev => {
           ev.preventDefault();
-          executar(el, 'etiqueta.salvar', { id: e.id, nome: l.elements.nome.value.trim(), cor: corDe(l, 'cor_' + e.id), ativa: e.ativa }, 'Tipo atualizado.');
+          executar(el, 'etiqueta.salvar', comMapa(l, { id: e.id, nome: l.elements.nome.value.trim(), cor: corDe(l, 'cor_' + e.id), ativa: e.ativa }), 'Tipo atualizado.');
         };
         return;
       }
@@ -85,7 +98,7 @@
     $$('button, input', el).forEach(x => { x.disabled = true; });
     try {
       lista = await P3_API.call(acao, payload);
-      P3.state.etiquetas = lista.map(e => ({ id: e.id, nome: e.nome, cor: e.cor, ativa: e.ativa }));
+      P3.state.etiquetas = lista.map(e => ({ id: e.id, nome: e.nome, cor: e.cor, ativa: e.ativa, grupoMapa: e.grupoMapa || '' }));
       editando = null;
       P3.toast(msg);
     } catch (e) { P3.falha(e); }
