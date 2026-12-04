@@ -51,6 +51,11 @@
   P3.ehGestor = () => ['Administrador', 'Operador'].includes(P3.state.usuario && P3.state.usuario.perfil);
   P3.ehAdmin = () => P3.state.usuario && P3.state.usuario.perfil === 'Administrador';
   P3.concluida = d => { const c = P3.coluna(d.ID_Coluna); return !!(c && c.conclusao); };
+  /** Seção dona da OS (v6.6): 'P3' ou '2ª CIA'. Demanda sem o campo é da P3. */
+  P3.secaoOS = d => (d && d.Secao_OS) || 'P3';
+  P3.secoesOS = () => P3.state.secoesOS || ['P3', '2ª CIA'];
+  /** Selo da seção no cartão, na Agenda e no painel; a P3 (a maioria) fica sem selo. */
+  P3.seloSecao = d => P3.secaoOS(d) === 'P3' ? '' : `<span class="selo selo-cia" title="OS da ${esc(P3.secaoOS(d))}">${esc(P3.secaoOS(d))}</span>`;
   P3.iniciais = nome => String(nome || '?').replace(/^(\d+º\s*)?(Sd|Cb|Sgt|Ten|Cap|Maj|Ten\.?-?Cel|Cel)\.?\s+/i, '')
     .split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase() || '?';
   /** Nome mostrado na saudação e no menu: nome de guerra; se vazio, o primeiro nome. [v6.5.3] */

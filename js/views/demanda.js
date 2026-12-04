@@ -329,6 +329,7 @@
       <header class="painel-topo">
         <div class="painel-topo-linha">
           <span class="num num-grande">${esc(d.Numero_Sequencial)}</span>
+          ${P3.seloSecao(d)}
           ${d.Arquivado ? '<span class="selo">Arquivada</span>' : ''}
           <span class="espaco"></span>
           <button class="btn-icone" data-fechar title="Fechar">${ICON('x', 20)}</button>
@@ -485,14 +486,16 @@
 
   P3.formDemanda = function (d) {
     const novo = !d;
-    d = d || { Data_Recebimento: P3.hojeYmd(), ID_Coluna: P3.state.colunas[0].id, Modalidades: '' };
+    d = d || { Data_Recebimento: P3.hojeYmd(), ID_Coluna: P3.state.colunas[0].id, Modalidades: '',
+      Secao_OS: (P3.state.usuario || {}).secao === '2ª CIA' ? '2ª CIA' : 'P3' };
     const selecionadas = String(d.Modalidades || '').split(',').filter(Boolean);
     const f = (n) => esc(d[n] || '');
 
     const html = `
       <header class="modal-cab">
         <div><h2 class="modal-titulo">${novo ? 'Nova demanda' : 'Editar demanda'}</h2>
-        <span class="num-previsto" id="fm-numero"></span></div>
+        <span class="num-previsto" id="fm-numero"></span>
+        <label class="fm-secao">OS da <select name="Secao_OS" form="fm" class="select-compacto">${P3.secoesOS().map(s => `<option${P3.secaoOS(d) === s ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label></div>
         <button type="button" class="btn-icone" data-fechar title="Fechar">${ICON('x', 20)}</button>
       </header>
       <form class="modal-corpo form" id="fm" novalidate>
@@ -644,6 +647,7 @@
     }
 
     form.addEventListener('input', () => { sujo = true; });
+    form.elements.Secao_OS.addEventListener('change', () => { sujo = true; });
     form.addEventListener('change', ev => {
       sujo = true;
       const n = ev.target.name;
@@ -687,7 +691,7 @@
 
       const dados = {};
       ['Data_Recebimento', 'Num_Oficio', 'Num_SISGCOP', 'E_Protocolo', 'Data_Oficio', 'Origem', 'Assunto', 'Tipo_Evento',
-        'Efetivo_Solicitado', 'Data_Inicio', 'Data_Fim', 'Local', 'ID_Coluna', 'Responsavel', 'Prazo', 'Descricao']
+        'Efetivo_Solicitado', 'Data_Inicio', 'Data_Fim', 'Local', 'ID_Coluna', 'Responsavel', 'Prazo', 'Descricao', 'Secao_OS']
         .forEach(n => { dados[n] = val(n).trim(); });
       dados.Modalidades = $$('input[name=etq]:checked', form).map(i => i.value).join(',');
       dados.Estande_Tiro = dados.Tipo_Evento === 'Instrução' && form.elements.Estande_Tiro.checked;

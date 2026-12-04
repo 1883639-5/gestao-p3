@@ -2,7 +2,7 @@
 (function () {
   const { esc, $, $$ } = P3;
 
-  const F = P3.filtrosKanban = { busca: '', tipo: '', etiquetas: [], ordem: 'padrao', arquivados: false, compacto: false };
+  const F = P3.filtrosKanban = { busca: '', secao: '', tipo: '', etiquetas: [], ordem: 'padrao', arquivados: false, compacto: false };
 
   const SOBRESTADO = '__sobrestado', DIAS_SOBRESTADO = 60, DIAS_ARQUIVAR = 30;
   const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem(k)) || padrao; } catch (e) { return padrao; } };
@@ -30,13 +30,14 @@
     const termo = P3.semAcento(F.busca.trim());
     return (P3.state.demandas || []).filter(d => {
       if (!!d.Arquivado !== F.arquivados) return false;
+      if (F.secao && P3.secaoOS(d) !== F.secao) return false;
       if (F.tipo && d.Tipo_Evento !== F.tipo) return false;
       if (F.etiquetas.length) {
         const ids = String(d.Modalidades || '').split(',');
         if (!F.etiquetas.some(e => ids.includes(e))) return false;
       }
       if (termo) {
-        const alvo = P3.semAcento([d.Numero_Sequencial, d.Assunto, d.Num_Oficio, d.Num_SISGCOP, d.Origem, d.Local, d.E_Protocolo, d.Responsavel].join(' '));
+        const alvo = P3.semAcento([d.Numero_Sequencial, d.Assunto, d.Num_Oficio, d.Num_SISGCOP, d.Origem, d.Local, d.E_Protocolo, d.Responsavel, P3.secaoOS(d)].join(' '));
         if (!alvo.includes(termo)) return false;
       }
       return true;
@@ -60,6 +61,7 @@
       <div class="cartao-topo">
         <span class="num">${esc(d.Numero_Sequencial)}</span>
         <span class="cartao-tipo">${esc(d.Tipo_Evento)}</span>
+        ${P3.seloSecao(d)}
         ${d.Estande_Tiro ? `<span class="selo selo-ambar" title="Estande de tiro">${ICON('alvo', 12)}</span>` : ''}
         ${d.Num_SISGCOP ? `<span class="selo selo-ambar" title="Nº SISGCOP ${esc(d.Num_SISGCOP)}">SISGCOP</span>` : ''}
         <span class="cartao-clipe" title="Anexos"${(P3.state.anexos || {})[d.ID] ? '' : ' hidden'}>${ICON('clipe', 12)}<b>${(P3.state.anexos || {})[d.ID] || 0}</b></span>
@@ -272,6 +274,7 @@
     el.innerHTML = `
       <div class="barra-filtros">
         <label class="busca">${ICON('search', 16)}<input type="search" id="kb-busca" placeholder="Buscar nº, assunto, ofício, origem…" value="${esc(F.busca)}"></label>
+        <div class="segmentado" id="kb-secao" title="Seção da OS">${[['', 'Todas']].concat(P3.secoesOS().map(s => [s, s])).map(([v, r]) => `<button class="${F.secao === v ? 'ativo' : ''}" data-secao="${esc(v)}">${esc(r)}</button>`).join('')}</div>
         <button class="btn" id="kb-filtros">${ICON('filtro', 16)} Filtros <b class="badge badge-neutro" id="kb-filtros-n" hidden></b></button>
         <select id="kb-ordem" class="select-compacto" title="Ordenar">
           ${Object.keys(ORDENS).map(k => `<option value="${k}"${F.ordem === k ? ' selected' : ''}>${ORDENS[k][0]}</option>`).join('')}
@@ -287,6 +290,11 @@
     $('#kb-ordem').onchange = ev => { F.ordem = ev.target.value; desenharQuadro(el); };
     $('#kb-compacto').onclick = () => { F.compacto = !F.compacto; tamCartao = {}; gravar('p3_kb_cartoes', tamCartao); P3.views.kanban(el); };
     $('#kb-arq-velhas').onclick = () => arquivarAntigas(el);
+    $$('[data-secao]', el).forEach(b => b.onclick = () => {
+      F.secao = b.dataset.secao;
+      $$('[data-secao]', el).forEach(x => x.classList.toggle('ativo', x === b));
+      desenharQuadro(el);
+    });
     $('#kb-filtros').onclick = ev => { ev.stopPropagation(); abrirFiltros(ev.currentTarget, el); };
     desenharQuadro(el);
   };

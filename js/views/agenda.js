@@ -6,7 +6,7 @@
   const SEM_MIN = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
   const COR_ESTANDE = '#d97706', COR_REUNIAO = '#4f46e5';
 
-  const A = { modo: 'mes', ref: new Date(), filtro: 'tudo', periodo: 'futuro' };
+  const A = { modo: 'mes', ref: new Date(), filtro: 'tudo', secao: '', periodo: 'futuro' };
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const pad = n => String(n).padStart(2, '0');
   const ymd = P3.ymd;
@@ -22,7 +22,7 @@
       const f = P3.parse(r.dataHora); f.setHours(f.getHours() + 1);
       return {
         ID: r.idDemanda, _reuniao: r, Assunto: r.titulo, Tipo_Evento: 'Reunião prévia',
-        Numero_Sequencial: dem[r.idDemanda].Numero_Sequencial, Data_Inicio: r.dataHora,
+        Numero_Sequencial: dem[r.idDemanda].Numero_Sequencial, Secao_OS: dem[r.idDemanda].Secao_OS, Data_Inicio: r.dataHora,
         Data_Fim: P3.ymd(f) + 'T' + pad(f.getHours()) + ':' + pad(f.getMinutes()),
         Local: r.formato === 'Online' ? 'Online' : r.local
       };
@@ -46,6 +46,7 @@
   function eventos() {
     const dem = [].concat(...(P3.state.demandas || []).filter(d => !d.Arquivado && !d.Excluido && d.Data_Inicio).map(instancias));
     return dem.concat(eventosReuniao()).filter(d => {
+      if (A.secao && P3.secaoOS(d) !== A.secao) return false;
       if (A.filtro === 'reunioes') return ehReuniao(d);
       if (A.filtro === 'demandas') return !ehReuniao(d);
       return true;
@@ -88,7 +89,7 @@
       html += `<div class="cal-dia${fora ? ' fora' : ''}${k === hoje ? ' hoje' : ''}">
         <button class="cal-num" data-dia="${k}" title="Ver o dia">${dia.getDate()}</button>
         <div class="cal-evs">
-          ${doDia.slice(0, lim).map(e => `<button class="cal-ev" data-abrir="${esc(e.ID)}"${e._reuniao ? ' data-reu="1"' : ''} style="--c:${esc(cor(e))}" title="${esc((e._reuniao ? '[Reunião] ' : '') + e.Assunto)}">
+          ${doDia.slice(0, lim).map(e => `<button class="cal-ev" data-abrir="${esc(e.ID)}"${e._reuniao ? ' data-reu="1"' : ''} style="--c:${esc(cor(e))}" title="${esc((e._reuniao ? '[Reunião] ' : '') + (P3.secaoOS(e) === 'P3' ? '' : '[' + P3.secaoOS(e) + '] ') + e.Assunto)}">
             <i></i><span class="cal-ev-hora">${horaNoDia(e, k)}</span><span class="cal-ev-tit">${esc(e.Assunto)}</span></button>`).join('')}
           ${doDia.length > lim ? `<button class="cal-mais" data-dia="${k}">+${doDia.length - lim}</button>` : ''}
         </div></div>`;
@@ -108,7 +109,7 @@
         <div class="sem-evs">${doDia.length ? doDia.map(e => `
           <button class="sem-ev" data-abrir="${esc(e.ID)}"${e._reuniao ? ' data-reu="1"' : ''} style="--c:${esc(cor(e))}">
             <span class="sem-ev-hora">${icone(e)}${ini(e) === k ? P3.fmtHora(e.Data_Inicio) + (fim(e) === k ? '–' + P3.fmtHora(e.Data_Fim) : '') : 'continua'}</span>
-            <strong>${esc(e.Assunto)}</strong>
+            <strong>${esc(e.Assunto)}</strong>${P3.seloSecao(e)}
             ${e.Local ? `<span class="texto-3">${esc(e.Local)}</span>` : ''}
           </button>`).join('') : '<div class="sem-vazio">—</div>'}</div>
       </section>`;
@@ -123,7 +124,7 @@
       <span class="linha-hora">${varios && ini(e) !== dia ? '<small>continua</small>' : P3.fmtHora(e.Data_Inicio)}<small>${varios ? 'até ' + P3.fmtDataCurta(e.Data_Fim) : P3.fmtHora(e.Data_Fim)}</small></span>
       <span class="linha-barra" style="background:${esc(cor(e))}"></span>
       <span class="linha-corpo"><strong>${esc(e.Assunto)}</strong>
-        <span class="texto-3">${e._reuniao ? 'Reunião prévia · ' + esc(e.Numero_Sequencial) : esc(e.Tipo_Evento)}${e.Local ? ' · ' + esc(e.Local) : ''}</span></span>
+        <span class="texto-3">${P3.seloSecao(e)}${e._reuniao ? 'Reunião prévia · ' + esc(e.Numero_Sequencial) : esc(e.Tipo_Evento)}${e.Local ? ' · ' + esc(e.Local) : ''}</span></span>
       ${e.Estande_Tiro ? `<span class="selo selo-ambar" title="Estande de tiro">${ICON('alvo', 14)}</span>` : ''}
       ${ehReuniao(e) ? `<span class="selo selo-indigo" title="${e._reuniao ? 'Reunião prévia da demanda' : 'Reunião'}">${ICON('reuniao', 14)}</span>` : ''}
       <span class="num">${esc(e.Numero_Sequencial)}</span>
@@ -201,6 +202,8 @@
           <option value="tudo"${A.filtro === 'tudo' ? ' selected' : ''}>Tudo</option>
           <option value="demandas"${A.filtro === 'demandas' ? ' selected' : ''}>Somente demandas</option>
           <option value="reunioes"${A.filtro === 'reunioes' ? ' selected' : ''}>Somente reuniões</option></select>` : ''}
+        <select class="select-compacto agenda-filtro" id="ag-secao" title="Seção da OS">
+          <option value="">P3 e 2ª CIA</option>${P3.secoesOS().map(s => `<option value="${esc(s)}"${A.secao === s ? ' selected' : ''}>Só ${esc(s)}</option>`).join('')}</select>
       </div>
       <div class="agenda-legenda texto-3">
         ${P3.state.colunas.filter(c => !gestor ? c.conclusao : true).map(c => `<span><i style="background:${esc(c.cor)}"></i>${esc(c.nome)}</span>`).join('')}
@@ -214,6 +217,7 @@
     const h = $('[data-hoje]', el); if (h) h.onclick = () => { A.ref = new Date(); desenhar(el); };
     const p = $('#ag-periodo', el); if (p) p.onchange = () => { A.periodo = p.value; desenhar(el); };
     const f = $('#ag-filtro', el); if (f) f.onchange = () => { A.filtro = f.value; desenhar(el); };
+    $('#ag-secao', el).onchange = ev => { A.secao = ev.target.value; desenhar(el); };
     $$('[data-dia]', el).forEach(b => b.onclick = () => { A.ref = P3.parse(b.dataset.dia); A.modo = 'dia'; desenhar(el); });
     $$('[data-abrir]', el).forEach(b => b.onclick = ev => { ev.stopPropagation(); if (b.dataset.reu) P3.abrirEm = 'reunioes'; P3.abrirDemanda(b.dataset.abrir); });
   }

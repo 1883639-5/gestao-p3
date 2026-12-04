@@ -11,7 +11,7 @@
   const DESTAQUE = '#D98A00';
 
   const ano = new Date().getFullYear();
-  const F = { ini: ano + '-01-01', fim: ano + '-12-31', coluna: '', tipo: '', palavra: '', arquivadas: false, etiquetas: [], sisgcop: false };
+  const F = { ini: ano + '-01-01', fim: ano + '-12-31', coluna: '', tipo: '', palavra: '', arquivadas: false, etiquetas: [], sisgcop: false, secao: '' };
   let ultimo = null;
 
   /* ---------- Cálculo ---------- */
@@ -29,13 +29,14 @@
       if (F.coluna && d.ID_Coluna !== F.coluna) return false;
       if (F.tipo && d.Tipo_Evento !== F.tipo) return false;
       if (F.sisgcop && !d.Num_SISGCOP) return false;
+      if (F.secao && P3.secaoOS(d) !== F.secao) return false;
       if (F.etiquetas.length) {
         const ids = String(d.Modalidades || '').split(',');
         if (!F.etiquetas.some(id => ids.includes(id))) return false;
       }
       if (t) {
         const alvo = P3.semAcento([d.Numero_Sequencial, d.Assunto, d.Local, d.Origem, d.Num_Oficio, d.Num_SISGCOP, d.E_Protocolo,
-          d.Descricao, d.Responsavel, d.Tipo_Evento, P3.etiquetasDe(d).map(e => e.nome).join(' ')].join(' '));
+          d.Descricao, d.Responsavel, d.Tipo_Evento, P3.secaoOS(d), P3.etiquetasDe(d).map(e => e.nome).join(' ')].join(' '));
         if (!alvo.includes(t)) return false;
       }
       return true;
@@ -67,6 +68,8 @@
     const tipos = Object.keys(tipo).map((t, i) => ({ nome: t, n: tipo[t], cor: CORES_TIPO[Math.min(i, CORES_TIPO.length - 1)] }));
     const semana = porSemana(lista);
     const concluidas = lista.filter(P3.concluida).length;
+    const CORES_SECAO = ['#D98A00', '#0d9488', '#71717a'];
+    const secoes = P3.secoesOS().map((s, i) => ({ nome: s, n: lista.filter(d => P3.secaoOS(d) === s).length, cor: CORES_SECAO[Math.min(i, CORES_SECAO.length - 1)] }));
 
     // Tipos por mês/ano
     const meses = [];
@@ -85,7 +88,7 @@
     const maxTipo = tipos.slice().sort((a, b) => b.n - a.n)[0];
     const maxSem = Math.max(...semana);
     return {
-      lista, etiquetas, tipos, semana, concluidas, meses, matriz, anos,
+      lista, etiquetas, tipos, semana, concluidas, meses, matriz, anos, secoes,
       kpi: {
         total: lista.length,
         concluidas,
@@ -161,7 +164,7 @@
 
   function linhasDetalhe(lista) {
     return lista.map(d => ({
-      num: d.Numero_Sequencial, sisgcop: d.Num_SISGCOP || '', assunto: d.Assunto, tipo: d.Tipo_Evento,
+      num: d.Numero_Sequencial, secao: P3.secaoOS(d), sisgcop: d.Num_SISGCOP || '', assunto: d.Assunto, tipo: d.Tipo_Evento,
       ini: P3.fmtDataHora(d.Data_Inicio), fim: P3.fmtDataHora(d.Data_Fim), local: d.Local || '',
       etiquetas: P3.etiquetasDe(d).map(e => e.nome).join(', '), situacao: ((P3.coluna(d.ID_Coluna) || {}).nome || '') + (d.Arquivado ? ' (arquivada)' : ''),
       efetivo: d.Efetivo_Solicitado || '', estande: d.Estande_Tiro ? 'Sim' : ''
@@ -176,6 +179,7 @@
     if (F.tipo) p.push('Tipo: ' + F.tipo);
     if (F.etiquetas.length) p.push('Etiquetas: ' + F.etiquetas.map(id => ((P3.state.etiquetas || []).find(e => e.id === id) || {}).nome).join(', '));
     if (F.palavra.trim()) p.push('Palavra: "' + F.palavra.trim() + '"');
+    if (F.secao) p.push('OS da ' + F.secao);
     if (F.sisgcop) p.push('Só com Nº SISGCOP');
     p.push(F.arquivadas ? 'Inclui arquivadas' : 'Sem arquivadas');
     return p.join(' · ');
@@ -194,11 +198,11 @@
 
   function exportarCSV(r) {
     const q = v => { const s = String(v == null ? '' : v).replace(/\r?\n/g, ' '); return /[;"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const cab = ['Nº', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Equipes/Unidades', 'Situação', 'Efetivo', 'Estande de tiro',
+    const cab = ['Nº', 'Seção da OS', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Equipes/Unidades', 'Situação', 'Efetivo', 'Estande de tiro',
       'Recebimento', 'Nº Ofício', 'E-protocolo', 'Nº SISGCOP', 'Origem', 'Responsável', 'Prazo', 'Descrição'];
     const linhas = r.lista.map(d => {
       const x = linhasDetalhe([d])[0];
-      return [x.num, x.assunto, x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo, x.estande,
+      return [x.num, x.secao, x.assunto, x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo, x.estande,
         P3.fmtData(d.Data_Recebimento), d.Num_Oficio, d.E_Protocolo, d.Num_SISGCOP, d.Origem, d.Responsavel, d.Prazo ? P3.fmtData(d.Prazo) : '', d.Descricao];
     });
     const csv = '﻿' + [cab].concat(linhas).map(l => l.map(q).join(';')).join('\r\n');
@@ -306,9 +310,9 @@
     titulo(`Lista detalhada (${r.lista.length})`, y);
     doc.autoTable(Object.assign({}, estilo, {
       startY: y + 3,
-      head: [['Nº', 'SISGCOP', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Equipes/Unidades', 'Situação', 'Efetivo']],
-      body: linhasDetalhe(r.lista).map(x => [x.num, x.sisgcop, x.assunto + (x.estande ? ' (estande)' : ''), x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo]),
-      columnStyles: { 0: { cellWidth: 17 }, 1: { cellWidth: 22 }, 2: { cellWidth: 50 }, 4: { cellWidth: 23 }, 5: { cellWidth: 23 } }
+      head: [['Nº', 'Seção', 'SISGCOP', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Equipes/Unidades', 'Situação', 'Efetivo']],
+      body: linhasDetalhe(r.lista).map(x => [x.num, x.secao, x.sisgcop, x.assunto + (x.estande ? ' (estande)' : ''), x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo]),
+      columnStyles: { 0: { cellWidth: 17 }, 1: { cellWidth: 15 }, 2: { cellWidth: 22 }, 3: { cellWidth: 46 }, 5: { cellWidth: 23 }, 6: { cellWidth: 23 } }
     }));
 
     // Rodapé paginado
@@ -338,7 +342,8 @@
       <h2>Tipos por mês</h2>${tab(['Tipo'].concat(r.meses.map(rotMes)).concat(['Total']), r.matriz.map(l => [l.nome].concat(l.porMes).concat([l.porMes.reduce((s, v) => s + v, 0)])))}
       <h2>Etiquetas</h2>${tab(['Etiqueta', 'Demandas'], r.etiquetas.map(e => [e.nome, e.n]))}
       <h2>Dias da semana</h2>${tab(['Dia', 'Dias com evento'], ORDEM_SEMANA.map(i => [SEMANA[i], r.semana[i]]))}
-      <h2>Lista detalhada (${r.lista.length})</h2>${tab(['Nº', 'SISGCOP', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Etiquetas', 'Situação', 'Efetivo'], linhasDetalhe(r.lista).map(x => [x.num, x.sisgcop, x.assunto, x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo]))}
+      <h2>Por seção da OS</h2>${tab(['Seção', 'Demandas'], r.secoes.map(s => [s.nome, s.n]))}
+      <h2>Lista detalhada (${r.lista.length})</h2>${tab(['Nº', 'Seção', 'SISGCOP', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Etiquetas', 'Situação', 'Efetivo'], linhasDetalhe(r.lista).map(x => [x.num, x.secao, x.sisgcop, x.assunto, x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo]))}
       <footer>${esc(P3.ASSINATURA)}</footer><script>setTimeout(function(){print()},300)<\/script></body></html>`);
     w.document.close();
   }
@@ -364,6 +369,8 @@
           <div class="painel-pad">${barrasHorizontais(r.etiquetas, 'Nenhuma etiqueta usada no período.')}</div></section>
         <section class="painel"><header class="painel-cab"><h2>Por tipo de evento</h2></header>
           <div class="painel-pad">${rosca(r.tipos)}</div></section>
+        <section class="painel"><header class="painel-cab"><h2>Por seção da OS</h2><span class="texto-3">quem faz a OS</span></header>
+          <div class="painel-pad">${barrasHorizontais(r.secoes, 'Nenhuma demanda no período.')}</div></section>
         <section class="painel"><header class="painel-cab"><h2>Por dia da semana</h2><span class="texto-3">cada dia de evento conta</span></header>
           <div class="painel-pad">${colunasSemana(r.semana)}</div></section>
       </div>
@@ -371,7 +378,7 @@
         ${r.meses.length ? tabelaMeses(r) : `<div class="vazio">${ICON('relatorios', 18)}<span>Sem demandas no período.</span></div>`}</section>
       <section class="painel"><header class="painel-cab"><h2>Lista detalhada</h2><span class="texto-3">${r.lista.length} ${r.lista.length === 1 ? 'demanda' : 'demandas'}</span></header>
         ${r.lista.length ? `<div class="tabela-rolagem"><table class="tabela tabela-detalhe"><thead><tr><th>Nº</th><th>Assunto</th><th>Tipo</th><th>Período</th><th>Local</th><th>Equipes/Unidades</th><th>Situação</th></tr></thead>
-        <tbody>${r.lista.map(d => `<tr data-abrir="${esc(d.ID)}"><td class="num">${esc(d.Numero_Sequencial)}</td><td><strong>${esc(d.Assunto)}</strong>${d.Estande_Tiro ? ` <span class="selo selo-ambar" title="Estande de tiro">${ICON('alvo', 11)}</span>` : ''}</td>
+        <tbody>${r.lista.map(d => `<tr data-abrir="${esc(d.ID)}"><td class="num">${esc(d.Numero_Sequencial)}${P3.seloSecao(d) ? ' ' + P3.seloSecao(d) : ''}</td><td><strong>${esc(d.Assunto)}</strong>${d.Estande_Tiro ? ` <span class="selo selo-ambar" title="Estande de tiro">${ICON('alvo', 11)}</span>` : ''}</td>
           <td>${esc(d.Tipo_Evento)}</td><td class="nowrap">${esc(P3.fmtPeriodo(d.Data_Inicio, d.Data_Fim))}</td><td>${esc(d.Local || '')}</td>
           <td><div class="cartao-etqs">${P3.etiquetasDe(d).map(P3.chipEtiqueta).join('')}</div></td>
           <td class="nowrap"><span class="status-ponto" style="--c:${esc((P3.coluna(d.ID_Coluna) || {}).cor || '#999')}"></span>${esc((P3.coluna(d.ID_Coluna) || {}).nome || '')}${d.Arquivado ? ' <span class="selo">arquivada</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`
@@ -392,6 +399,7 @@
         </div>
         <div class="rel-linha">
           <label class="campo campo-compacto"><span>Situação</span><select id="rel-coluna"><option value="">Todas</option>${P3.state.colunas.map(c => `<option value="${esc(c.id)}"${F.coluna === c.id ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
+          <label class="campo campo-compacto"><span>Seção da OS</span><select id="rel-secao"><option value="">P3 e 2ª CIA</option>${P3.secoesOS().map(s => `<option value="${esc(s)}"${F.secao === s ? ' selected' : ''}>Só ${esc(s)}</option>`).join('')}</select></label>
           <label class="campo campo-compacto"><span>Tipo</span><select id="rel-tipo"><option value="">Todos</option>${P3.state.tipos.map(t => `<option${F.tipo === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
           <label class="campo campo-compacto rel-busca"><span>Palavra-chave</span><input type="search" id="rel-palavra" value="${esc(F.palavra)}" placeholder="Assunto, local, origem, ofício…"></label>
           <label class="interruptor"><input type="checkbox" id="rel-sisgcop"${F.sisgcop ? ' checked' : ''}><span></span>Só com Nº SISGCOP</label>
@@ -412,6 +420,7 @@
     $('#rel-fim', el).onchange = ev => { F.fim = ev.target.value; re(); };
     $('#rel-coluna', el).onchange = ev => { F.coluna = ev.target.value; re(); };
     $('#rel-tipo', el).onchange = ev => { F.tipo = ev.target.value; re(); };
+    $('#rel-secao', el).onchange = ev => { F.secao = ev.target.value; re(); };
     $('#rel-sisgcop', el).onchange = ev => { F.sisgcop = ev.target.checked; re(); };
     $('#rel-arq', el).onchange = ev => { F.arquivadas = ev.target.checked; re(); };
     let t; $('#rel-palavra', el).oninput = ev => { clearTimeout(t); t = setTimeout(() => { F.palavra = ev.target.value; re(); }, 200); };

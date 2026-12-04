@@ -14,7 +14,7 @@
       <span class="linha-hora">${multi ? `${P3.fmtDataCurta(d.Data_Inicio)}<small>até ${P3.fmtDataCurta(d.Data_Fim)}</small>` : `${P3.fmtHora(d.Data_Inicio)}<small>${P3.fmtHora(d.Data_Fim)}</small>`}</span>
       <span class="linha-barra" style="background:var(--sucesso)"></span>
       <span class="linha-corpo"><strong>${esc(d.Assunto)}</strong>
-        <span class="texto-3">${esc(d.Tipo_Evento)}${d.Local ? ' · ' + esc(d.Local) : ''}</span></span>
+        <span class="texto-3">${P3.seloSecao(d)}${esc(d.Tipo_Evento)}${d.Local ? ' · ' + esc(d.Local) : ''}</span></span>
       ${(P3.state.anexos || {})[d.ID] ? `<span class="selo" title="Possui anexos">${ICON('clipe', 13)}</span>` : ''}
       <span class="num">${esc(d.Numero_Sequencial)}</span>
     </button>`;
