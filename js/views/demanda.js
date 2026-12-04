@@ -269,7 +269,7 @@
         <form class="modal-corpo form" id="nc-form" novalidate>
           <label class="campo"><span>Justificativa *</span><textarea name="justificativa" rows="4" maxlength="3000" required
             placeholder="Explique por que a missão não pôde ser cumprida."></textarea></label>
-          <p class="texto-3 nota-icone">${ICON('comentario', 14)} O texto vira um comentário desta demanda, visível para a P/3.</p>
+          <p class="texto-3 nota-icone">${ICON('comentario', 14)} O texto vira um comentário desta demanda, visível para todos que veem a demanda.</p>
           <div id="nc-erro"></div>
         </form>
         <footer class="modal-rodape"><button type="button" class="btn" data-fechar>Cancelar</button>
