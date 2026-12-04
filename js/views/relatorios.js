@@ -11,12 +11,14 @@
   const DESTAQUE = '#D98A00';
 
   const ano = new Date().getFullYear();
-  const F = { ini: ano + '-01-01', fim: ano + '-12-31', coluna: '', tipo: '', palavra: '', arquivadas: false, etiquetas: [], sisgcop: false, secao: '' };
+  const F = { ini: ano + '-01-01', fim: ano + '-12-31', coluna: '', tipo: '', palavra: '', arquivadas: false, etiquetas: [], sisgcop: false, secao: '', naoCumpridas: false };
   let ultimo = null;
 
   /* ---------- Cálculo ---------- */
   const dIni = d => String(d.Data_Inicio).slice(0, 10);
   const dFim = d => String(d.Data_Fim || d.Data_Inicio).slice(0, 10);
+
+  const ciencia = d => (P3.state.ciencias || {})[d.ID] || {};
 
   function filtrar() {
     const t = P3.semAcento(F.palavra.trim());
@@ -30,6 +32,7 @@
       if (F.tipo && d.Tipo_Evento !== F.tipo) return false;
       if (F.sisgcop && !d.Num_SISGCOP) return false;
       if (F.secao && P3.secaoOS(d) !== F.secao) return false;
+      if (F.naoCumpridas && !ciencia(d).naoCumpridas) return false;
       if (F.etiquetas.length) {
         const ids = String(d.Modalidades || '').split(',');
         if (!F.etiquetas.some(id => ids.includes(id))) return false;
@@ -89,6 +92,7 @@
     const maxSem = Math.max(...semana);
     return {
       lista, etiquetas, tipos, semana, concluidas, meses, matriz, anos, secoes,
+      comCiencia: lista.filter(d => ciencia(d).cientes).length, naoCumpridas: lista.filter(d => ciencia(d).naoCumpridas).length,
       kpi: {
         total: lista.length,
         concluidas,
@@ -167,7 +171,8 @@
       num: d.Numero_Sequencial, secao: P3.secaoOS(d), sisgcop: d.Num_SISGCOP || '', assunto: d.Assunto, tipo: d.Tipo_Evento,
       ini: P3.fmtDataHora(d.Data_Inicio), fim: P3.fmtDataHora(d.Data_Fim), local: d.Local || '',
       etiquetas: P3.etiquetasDe(d).map(e => e.nome).join(', '), situacao: ((P3.coluna(d.ID_Coluna) || {}).nome || '') + (d.Arquivado ? ' (arquivada)' : ''),
-      efetivo: d.Efetivo_Solicitado || '', estande: d.Estande_Tiro ? 'Sim' : ''
+      efetivo: d.Efetivo_Solicitado || '', estande: d.Estande_Tiro ? 'Sim' : '',
+      cientes: ciencia(d).cientes || 0, naoCumprida: ciencia(d).naoCumpridas ? 'Sim' : 'Não'
     }));
   }
 
@@ -181,6 +186,7 @@
     if (F.palavra.trim()) p.push('Palavra: "' + F.palavra.trim() + '"');
     if (F.secao) p.push('OS da ' + F.secao);
     if (F.sisgcop) p.push('Só com Nº SISGCOP');
+    if (F.naoCumpridas) p.push('Só não cumpridas');
     p.push(F.arquivadas ? 'Inclui arquivadas' : 'Sem arquivadas');
     return p.join(' · ');
   }
@@ -199,11 +205,11 @@
   function exportarCSV(r) {
     const q = v => { const s = String(v == null ? '' : v).replace(/\r?\n/g, ' '); return /[;"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const cab = ['Nº', 'Seção da OS', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Equipes/Unidades', 'Situação', 'Efetivo', 'Estande de tiro',
-      'Recebimento', 'Nº Ofício', 'E-protocolo', 'Nº SISGCOP', 'Origem', 'Responsável', 'Prazo', 'Descrição'];
+      'Recebimento', 'Nº Ofício', 'E-protocolo', 'Nº SISGCOP', 'Origem', 'Responsável', 'Prazo', 'Descrição', 'Cientes', 'Não cumprida'];
     const linhas = r.lista.map(d => {
       const x = linhasDetalhe([d])[0];
       return [x.num, x.secao, x.assunto, x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo, x.estande,
-        P3.fmtData(d.Data_Recebimento), d.Num_Oficio, d.E_Protocolo, d.Num_SISGCOP, d.Origem, d.Responsavel, d.Prazo ? P3.fmtData(d.Prazo) : '', d.Descricao];
+        P3.fmtData(d.Data_Recebimento), d.Num_Oficio, d.E_Protocolo, d.Num_SISGCOP, d.Origem, d.Responsavel, d.Prazo ? P3.fmtData(d.Prazo) : '', d.Descricao, x.cientes, x.naoCumprida];
     });
     const csv = '﻿' + [cab].concat(linhas).map(l => l.map(q).join(';')).join('\r\n');
     baixar(new Blob([csv], { type: 'text/csv;charset=utf-8' }), nomeArquivo('csv'));
@@ -248,7 +254,7 @@
     doc.text('Relatório de Demandas — P/3 do 14º BPM', 14, 15);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...CINZA);
     doc.text(doc.splitTextToSize(textoFiltros(), W - 28), 14, 21);
-    doc.text(`Emitido por ${P3.state.usuario.nome || P3.state.usuario.email} em ${emitido}`, 14, 30);
+    doc.text(`Emitido por ${P3.state.usuario.nome || P3.state.usuario.email} em ${emitido} · ${r.secoes.map(s => s.nome + ': ' + s.n).join(' · ')} · Com ciência: ${r.comCiencia} · Não cumpridas: ${r.naoCumpridas}`, 14, 30);
 
     // KPIs
     const k = r.kpi, kpis = [['Total de demandas', String(k.total)], ['Concluídas', `${k.concluidas} (${k.total ? Math.round(k.concluidas / k.total * 100) : 0}%)`],
@@ -311,7 +317,7 @@
     doc.autoTable(Object.assign({}, estilo, {
       startY: y + 3,
       head: [['Nº', 'Seção', 'SISGCOP', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Equipes/Unidades', 'Situação', 'Efetivo']],
-      body: linhasDetalhe(r.lista).map(x => [x.num, x.secao, x.sisgcop, x.assunto + (x.estande ? ' (estande)' : ''), x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo]),
+      body: linhasDetalhe(r.lista).map(x => [x.num, x.secao, x.sisgcop, x.assunto + (x.estande ? ' (estande)' : ''), x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao + (x.naoCumprida === 'Sim' ? ' · NÃO CUMPRIDA' : ''), x.efetivo]),
       columnStyles: { 0: { cellWidth: 17 }, 1: { cellWidth: 15 }, 2: { cellWidth: 22 }, 3: { cellWidth: 46 }, 5: { cellWidth: 23 }, 6: { cellWidth: 23 } }
     }));
 
@@ -338,12 +344,12 @@
       h2{font-size:13px;margin:14px 0 6px}table{border-collapse:collapse;width:100%;margin-bottom:6px}th{background:#27272a;color:#fff;text-align:left}th,td{padding:3px 5px;border:1px solid #e4e4e7;font-size:9.5px}
       footer{color:#71717a;font-size:9px;margin-top:12px}</style></head><body>
       <h1>Relatório de Demandas — P/3 do 14º BPM</h1><p class="f">${esc(textoFiltros())}</p>
-      <div class="k"><div><small>Total</small><b>${k.total}</b></div><div><small>Concluídas</small><b>${k.concluidas}</b></div><div><small>Equipe/Unidade mais empregada</small><b>${esc(k.etiqueta)}</b></div><div><small>Tipo mais frequente</small><b>${esc(k.tipo)}</b></div><div><small>Dia com mais eventos</small><b>${esc(k.dia)}</b></div></div>
+      <div class="k"><div><small>Total</small><b>${k.total}</b></div><div><small>Concluídas</small><b>${k.concluidas}</b></div><div><small>Equipe/Unidade mais empregada</small><b>${esc(k.etiqueta)}</b></div><div><small>Tipo mais frequente</small><b>${esc(k.tipo)}</b></div><div><small>Dia com mais eventos</small><b>${esc(k.dia)}</b></div><div><small>Com ciência</small><b>${r.comCiencia}</b></div><div><small>Não cumpridas</small><b>${r.naoCumpridas}</b></div></div>
       <h2>Tipos por mês</h2>${tab(['Tipo'].concat(r.meses.map(rotMes)).concat(['Total']), r.matriz.map(l => [l.nome].concat(l.porMes).concat([l.porMes.reduce((s, v) => s + v, 0)])))}
       <h2>Etiquetas</h2>${tab(['Etiqueta', 'Demandas'], r.etiquetas.map(e => [e.nome, e.n]))}
       <h2>Dias da semana</h2>${tab(['Dia', 'Dias com evento'], ORDEM_SEMANA.map(i => [SEMANA[i], r.semana[i]]))}
       <h2>Por seção da OS</h2>${tab(['Seção', 'Demandas'], r.secoes.map(s => [s.nome, s.n]))}
-      <h2>Lista detalhada (${r.lista.length})</h2>${tab(['Nº', 'Seção', 'SISGCOP', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Etiquetas', 'Situação', 'Efetivo'], linhasDetalhe(r.lista).map(x => [x.num, x.secao, x.sisgcop, x.assunto, x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao, x.efetivo]))}
+      <h2>Lista detalhada (${r.lista.length})</h2>${tab(['Nº', 'Seção', 'SISGCOP', 'Assunto', 'Tipo', 'Início', 'Fim', 'Local', 'Etiquetas', 'Situação', 'Efetivo'], linhasDetalhe(r.lista).map(x => [x.num, x.secao, x.sisgcop, x.assunto, x.tipo, x.ini, x.fim, x.local, x.etiquetas, x.situacao + (x.naoCumprida === 'Sim' ? ' · NÃO CUMPRIDA' : ''), x.efetivo]))}
       <footer>${esc(P3.ASSINATURA)}</footer><script>setTimeout(function(){print()},300)<\/script></body></html>`);
     w.document.close();
   }
@@ -371,6 +377,9 @@
           <div class="painel-pad">${rosca(r.tipos)}</div></section>
         <section class="painel"><header class="painel-cab"><h2>Por seção da OS</h2><span class="texto-3">quem faz a OS</span></header>
           <div class="painel-pad">${barrasHorizontais(r.secoes, 'Nenhuma demanda no período.')}</div></section>
+        <section class="painel"><header class="painel-cab"><h2>Ciência dos Consultores</h2><span class="texto-3">demandas no filtro</span></header>
+          <div class="painel-pad rel-ciencia"><div><b>${r.comCiencia}</b><small>com ciência de ao menos um Consultor</small></div>
+            <div><b${r.naoCumpridas ? ' style="color:var(--perigo)"' : ''}>${r.naoCumpridas}</b><small>marcadas como não cumpridas</small></div></div></section>
         <section class="painel"><header class="painel-cab"><h2>Por dia da semana</h2><span class="texto-3">cada dia de evento conta</span></header>
           <div class="painel-pad">${colunasSemana(r.semana)}</div></section>
       </div>
@@ -378,7 +387,7 @@
         ${r.meses.length ? tabelaMeses(r) : `<div class="vazio">${ICON('relatorios', 18)}<span>Sem demandas no período.</span></div>`}</section>
       <section class="painel"><header class="painel-cab"><h2>Lista detalhada</h2><span class="texto-3">${r.lista.length} ${r.lista.length === 1 ? 'demanda' : 'demandas'}</span></header>
         ${r.lista.length ? `<div class="tabela-rolagem"><table class="tabela tabela-detalhe"><thead><tr><th>Nº</th><th>Assunto</th><th>Tipo</th><th>Período</th><th>Local</th><th>Equipes/Unidades</th><th>Situação</th></tr></thead>
-        <tbody>${r.lista.map(d => `<tr data-abrir="${esc(d.ID)}"><td class="num">${esc(d.Numero_Sequencial)}${P3.seloSecao(d) ? ' ' + P3.seloSecao(d) : ''}</td><td><strong>${esc(d.Assunto)}</strong>${d.Estande_Tiro ? ` <span class="selo selo-ambar" title="Estande de tiro">${ICON('alvo', 11)}</span>` : ''}</td>
+        <tbody>${r.lista.map(d => `<tr data-abrir="${esc(d.ID)}"><td class="num">${esc(d.Numero_Sequencial)}${P3.seloSecao(d) ? ' ' + P3.seloSecao(d) : ''}${ciencia(d).naoCumpridas ? ` <span class="selo selo-vermelho" title="Não cumprida">${ICON('x', 11)}</span>` : ''}</td><td><strong>${esc(d.Assunto)}</strong>${d.Estande_Tiro ? ` <span class="selo selo-ambar" title="Estande de tiro">${ICON('alvo', 11)}</span>` : ''}</td>
           <td>${esc(d.Tipo_Evento)}</td><td class="nowrap">${esc(P3.fmtPeriodo(d.Data_Inicio, d.Data_Fim))}</td><td>${esc(d.Local || '')}</td>
           <td><div class="cartao-etqs">${P3.etiquetasDe(d).map(P3.chipEtiqueta).join('')}</div></td>
           <td class="nowrap"><span class="status-ponto" style="--c:${esc((P3.coluna(d.ID_Coluna) || {}).cor || '#999')}"></span>${esc((P3.coluna(d.ID_Coluna) || {}).nome || '')}${d.Arquivado ? ' <span class="selo">arquivada</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`
@@ -403,6 +412,7 @@
           <label class="campo campo-compacto"><span>Tipo</span><select id="rel-tipo"><option value="">Todos</option>${P3.state.tipos.map(t => `<option${F.tipo === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
           <label class="campo campo-compacto rel-busca"><span>Palavra-chave</span><input type="search" id="rel-palavra" value="${esc(F.palavra)}" placeholder="Assunto, local, origem, ofício…"></label>
           <label class="interruptor"><input type="checkbox" id="rel-sisgcop"${F.sisgcop ? ' checked' : ''}><span></span>Só com Nº SISGCOP</label>
+          <label class="interruptor"><input type="checkbox" id="rel-nc"${F.naoCumpridas ? ' checked' : ''}><span></span>Só não cumpridas</label>
           <label class="interruptor"><input type="checkbox" id="rel-arq"${F.arquivadas ? ' checked' : ''}><span></span>Incluir arquivadas</label>
         </div>
         <div class="rel-linha rel-etqs"><span class="texto-3">Equipes/Unidades:</span>
@@ -423,6 +433,7 @@
     $('#rel-secao', el).onchange = ev => { F.secao = ev.target.value; re(); };
     $('#rel-sisgcop', el).onchange = ev => { F.sisgcop = ev.target.checked; re(); };
     $('#rel-arq', el).onchange = ev => { F.arquivadas = ev.target.checked; re(); };
+    $('#rel-nc', el).onchange = ev => { F.naoCumpridas = ev.target.checked; re(); };
     let t; $('#rel-palavra', el).oninput = ev => { clearTimeout(t); t = setTimeout(() => { F.palavra = ev.target.value; re(); }, 200); };
     $$('[data-etq]', el).forEach(b => b.onclick = () => {
       const id = b.dataset.etq;

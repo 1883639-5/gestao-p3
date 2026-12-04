@@ -211,6 +211,90 @@
     };
   };
 
+  /* ---------- Ciência do Consultor (v6.6) ---------- */
+  /** Consultor: botões "Estou ciente" e "Não foi possível cumprir" (ou o que já marcou, com Desfazer).
+      Gestores: quem deu ciência e quando. A lista vem de comentarios.listar e das próprias ações. */
+  function desenharCiencia(raiz, d, lista) {
+    const box = $('#det-ciencia .ciencia-corpo', raiz);
+    if (!box) return;
+    const quando = c => esc(P3.fmtDataHora(c.dataHora));
+    if (P3.ehGestor()) {
+      box.innerHTML = lista.length ? `<ul class="ciencia-lista">${lista.map(c => `<li class="${c.tipo === 'ciente' ? 'ok' : 'nao'}">${ICON(c.tipo === 'ciente' ? 'check' : 'x', 15)}
+        <span><strong>${esc(c.nome)}</strong>${c.secao ? ' – ' + esc(c.secao) : ''}<small>${c.tipo === 'ciente' ? 'Ciente' : 'Não foi possível cumprir (justificativa nos comentários)'} · ${quando(c)}</small></span></li>`).join('')}</ul>`
+        : '<p class="texto-3">Nenhum Consultor registrou ciência.</p>';
+      return;
+    }
+    const meu = t => lista.find(c => c.meu && c.tipo === t);
+    const ci = meu('ciente'), nc = meu('nao_cumprida');
+    box.innerHTML = (ci ? `<div class="ciencia-feita ok">${ICON('check', 16)}<span>Você deu ciência em ${quando(ci)}</span><button class="link" data-desfazer="ciente">Desfazer</button></div>`
+        : `<button class="btn btn-bloco" data-ciente>${ICON('check', 16)} Estou ciente das missões desta demanda</button>`) +
+      (nc ? `<div class="ciencia-feita nao">${ICON('x', 16)}<span>Você marcou como não cumprida em ${quando(nc)}</span><button class="link" data-desfazer="nao_cumprida">Desfazer</button></div>`
+        : `<button class="btn btn-bloco" data-nao>${ICON('alerta', 16)} Não foi possível cumprir</button>`);
+    const aplicar = r => {
+      desenharCiencia(raiz, d, r.ciencias);
+      desenharComentarios(raiz, d, r.comentarios);
+      contarComentarios(d, r.comentarios.length);
+      P3.state.ciencias = P3.state.ciencias || {};
+      const eu = r.ciencias.filter(c => c.meu).map(c => c.tipo).sort();
+      if (eu.length) P3.state.ciencias[d.ID] = { eu }; else delete P3.state.ciencias[d.ID];
+      P3.renderRota();
+    };
+    const ciente = $('[data-ciente]', box);
+    if (ciente) ciente.onclick = async () => {
+      ciente.disabled = true;
+      try { aplicar(await P3_API.call('ciencia.registrar', { idDemanda: d.ID, tipo: 'ciente' })); P3.toast('Ciência registrada.'); }
+      catch (e) { ciente.disabled = false; P3.falha(e); }
+    };
+    const nao = $('[data-nao]', box);
+    if (nao) nao.onclick = () => formNaoCumprida(d, aplicar);
+    $$('[data-desfazer]', box).forEach(b => b.onclick = async () => {
+      const t = b.dataset.desfazer;
+      const sim = await P3.confirmar(t === 'ciente' ? 'Desfazer a ciência?' : 'Desfazer "não foi possível cumprir"?',
+        t === 'ciente' ? 'A P/3 deixará de ver a sua ciência nesta demanda.' : 'A marcação e o comentário com a justificativa serão apagados.',
+        'Desfazer', t !== 'ciente');
+      if (!sim) return;
+      b.disabled = true;
+      try { aplicar(await P3_API.call('ciencia.desfazer', { idDemanda: d.ID, tipo: t })); P3.toast('Marcação desfeita.'); }
+      catch (e) { b.disabled = false; P3.falha(e); }
+    });
+  }
+
+  function formNaoCumprida(d, depois) {
+    let salvando = false;
+    const c = P3.abrirCamada({
+      classe: 'modal-medio', titulo: 'Não foi possível cumprir', antesDeFechar: () => !salvando,
+      html: `<header class="modal-cab"><div><h2 class="modal-titulo">Não foi possível cumprir</h2>
+          <span class="num-previsto">${esc(d.Numero_Sequencial)} · ${esc(d.Assunto)}</span></div>
+          <button type="button" class="btn-icone" data-fechar title="Fechar">${ICON('x', 20)}</button></header>
+        <form class="modal-corpo form" id="nc-form" novalidate>
+          <label class="campo"><span>Justificativa *</span><textarea name="justificativa" rows="4" maxlength="3000" required
+            placeholder="Explique por que a missão não pôde ser cumprida."></textarea></label>
+          <p class="texto-3 nota-icone">${ICON('comentario', 14)} O texto vira um comentário desta demanda, visível para a P/3.</p>
+          <div id="nc-erro"></div>
+        </form>
+        <footer class="modal-rodape"><button type="button" class="btn" data-fechar>Cancelar</button>
+          <button type="submit" form="nc-form" class="btn btn-perigo" id="nc-ok">${ICON('check', 16)} Registrar</button></footer>`
+    });
+    const form = $('#nc-form', c.el), ta = form.elements.justificativa;
+    setTimeout(() => ta.focus(), 50);
+    form.onsubmit = async ev => {
+      ev.preventDefault();
+      const erro = $('#nc-erro', c.el);
+      if (!ta.value.trim()) { erro.innerHTML = `<div class="aviso aviso-perigo">${ICON('alerta', 16)}<span>Escreva a justificativa.</span></div>`; ta.focus(); return; }
+      const btn = $('#nc-ok', c.el);
+      salvando = true; btn.disabled = true; btn.innerHTML = P3.spinner() + ' Registrando…';
+      try {
+        const r = await P3_API.call('ciencia.registrar', { idDemanda: d.ID, tipo: 'nao_cumprida', justificativa: ta.value });
+        salvando = false; c.fechar();
+        P3.toast('Registrado: não foi possível cumprir.');
+        depois(r);
+      } catch (e) {
+        salvando = false; btn.disabled = false; btn.innerHTML = ICON('check', 16) + ' Registrar';
+        erro.innerHTML = `<div class="aviso aviso-perigo">${ICON('alerta', 16)}<span>${esc(e.message)}</span></div>`;
+      }
+    };
+  }
+
   /* ---------- Comentários e histórico ---------- */
   function contarComentarios(d, n) {
     P3.state.comentarios = P3.state.comentarios || {};
@@ -290,10 +374,13 @@
     try {
       const r = await P3_API.call('comentarios.listar', { idDemanda: d.ID });
       desenharComentarios(raiz, d, r.comentarios);
+      desenharCiencia(raiz, d, r.ciencias || []);
       if (r.historico) desenharHistorico(raiz, r.historico);
     } catch (e) {
       const box = $('#det-comentarios .comentarios-lista', raiz);
       if (box) box.innerHTML = `<p class="texto-3">Não foi possível carregar os comentários.</p>`;
+      const ci = $('#det-ciencia .ciencia-corpo', raiz);
+      if (ci) ci.innerHTML = `<p class="texto-3">Não foi possível carregar a ciência.</p>`;
     }
     const form = $('#det-novo-com', raiz);
     if (!form) return;
@@ -386,6 +473,11 @@
             <button class="btn btn-pequeno det-h3-acao" id="det-nova-reu">${ICON('plus', 14)} Agendar</button></h3>
           <div class="reunioes-lista"></div>
         </section>` : ''}
+
+        <section class="det-secao" id="det-ciencia">
+          <h3>${gestor ? 'Ciência dos Consultores' : 'Ciência'}</h3>
+          <div class="ciencia-corpo"><div class="skeleton" style="height:40px"></div></div>
+        </section>
 
         <section class="det-secao" id="det-comentarios">
           <h3>Comentários <span class="texto-3" id="det-comentarios-n"></span></h3>

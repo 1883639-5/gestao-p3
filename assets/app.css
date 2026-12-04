@@ -126,6 +126,25 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.01em; }
 .selo-vermelho { background: var(--perigo-suave); color: var(--perigo); }
 .selo-cia { background: rgba(13, 148, 136, .12); color: #0f766e; font-weight: 600; }
 [data-theme="dark"] .selo-cia { color: #5eead4; }
+.selo-ok { background: rgba(16, 185, 129, .12); color: #047857; }
+[data-theme="dark"] .selo-ok { color: #6ee7b7; }
+.cartao-rodape .selos-ciencia { display: inline-flex; gap: 4px; margin-left: auto; margin-right: 4px; }
+.ciencia-corpo { display: flex; flex-direction: column; gap: 8px; }
+.ciencia-feita { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+.ciencia-feita span { flex: 1; }
+.ciencia-feita.ok { background: rgba(16, 185, 129, .1); color: #047857; }
+.ciencia-feita.nao { background: var(--perigo-suave); color: var(--perigo); }
+[data-theme="dark"] .ciencia-feita.ok { color: #6ee7b7; }
+.ciencia-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ciencia-lista li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
+.ciencia-lista li > svg { margin-top: 2px; flex-shrink: 0; }
+.ciencia-lista li.ok > svg { color: var(--sucesso); }
+.ciencia-lista li.nao > svg { color: var(--perigo); }
+.ciencia-lista small { display: block; color: var(--texto-3); }
+.rel-ciencia { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rel-ciencia div { border: 1px solid var(--borda); border-radius: 10px; padding: 12px; }
+.rel-ciencia b { display: block; font-size: 26px; font-weight: 600; }
+.rel-ciencia small { color: var(--texto-3); }
 .texto-3 > .selo-cia { height: 18px; padding: 0 6px; margin-right: 6px; font-size: 10.5px; vertical-align: 1px; }
 .modal-cab .fm-secao { margin-top: 6px; display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--texto-2); }
 
@@ -252,6 +271,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.01em; }
 .linha-corpo { flex: 1; min-width: 0; }
 .linha-corpo strong, .linha-corpo span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .linha-corpo strong { font-weight: 500; }
+.linha-corpo .texto-3 > .selo { display: inline-flex; overflow: visible; }
 .dia-grupo { display: grid; grid-template-columns: 92px 1fr; border-top: 1px solid var(--borda); padding-top: 4px; margin-top: 4px; }
 .dia-grupo:first-child { border-top: 0; margin-top: 0; }
 .dia-rotulo { padding: 12px 10px; font-size: 12.5px; font-weight: 600; color: var(--texto-2); text-transform: capitalize; }

@@ -15,6 +15,7 @@
       <span class="linha-barra" style="background:var(--sucesso)"></span>
       <span class="linha-corpo"><strong>${esc(d.Assunto)}</strong>
         <span class="texto-3">${P3.seloSecao(d)}${esc(d.Tipo_Evento)}${d.Local ? ' · ' + esc(d.Local) : ''}</span></span>
+      ${P3.seloCiencia(d, true)}
       ${(P3.state.anexos || {})[d.ID] ? `<span class="selo" title="Possui anexos">${ICON('clipe', 13)}</span>` : ''}
       <span class="num">${esc(d.Numero_Sequencial)}</span>
     </button>`;

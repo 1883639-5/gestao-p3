@@ -79,6 +79,7 @@
       ${etqs.length ? `<div class="cartao-etqs">${etqs.map(P3.chipEtiqueta).join('')}</div>` : ''}
       <div class="cartao-rodape">
         ${d.Responsavel ? `<span class="resp">${P3.avatar({ nome: d.Responsavel }, 20)}${esc(d.Responsavel)}</span>` : '<span></span>'}
+        ${P3.ehGestor() && P3.seloCiencia(d) ? `<span class="selos-ciencia">${P3.seloCiencia(d)}</span>` : ''}
         ${selo(d)}
       </div>`}
     </article>`;

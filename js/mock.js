@@ -199,6 +199,29 @@
   demandas.forEach(d => { histDemo[d.ID] = [{ dataHora: d.Criado_Em, usuario: 'Jeferson Delogo', acao: 'Criou demanda', resumo: d.Numero_Sequencial + ' — ' + d.Assunto }]; });
   const listaReu = () => clone(reunioes.filter(r => { const d = demandas.find(x => x.ID === r.idDemanda); return d && !d.Excluido; }).sort((a, b) => a.dataHora.localeCompare(b.dataHora)));
   const gest = () => sessao.perfil !== 'Consultor';
+  let ciencias = [];   // {idDemanda, email, nome, secao, tipo, idComentario, dataHora} (v6.6)
+  const listaCien = id => clone(ciencias.filter(c => c.idDemanda === id && (gest() || c.email === sessao.email))
+    .map(c => ({ tipo: c.tipo, nome: c.nome, secao: c.secao || '', dataHora: c.dataHora, meu: c.email === sessao.email })));
+  function mockCiencia(d, registrar) {
+    if (sessao.perfil !== 'Consultor') throw erro('Só Consultores registram ciência.', 'PERMISSAO');
+    const i = ciencias.findIndex(c => c.idDemanda === d.idDemanda && c.email === sessao.email && c.tipo === d.tipo);
+    if (registrar && i < 0) {
+      let idCom = '';
+      if (d.tipo === 'nao_cumprida') {
+        if (!String(d.justificativa || '').trim()) throw erro('Escreva a justificativa.', 'VALIDACAO');
+        idCom = 'com' + Date.now();
+        comentarios.push({ id: idCom, idDemanda: d.idDemanda, autor: sessao.nome, email: sessao.email,
+          texto: 'Não foi possível cumprir: ' + d.justificativa.trim(), dataHora: agoraDemo(), editadoEm: '' });
+      }
+      ciencias.push({ idDemanda: d.idDemanda, email: sessao.email, nome: sessao.nome, secao: sessao.secao, tipo: d.tipo, idComentario: idCom, dataHora: agoraDemo() });
+      hist(d.idDemanda, d.tipo === 'ciente' ? 'Deu ciência' : 'Marcou não cumprida', d.justificativa || '');
+    } else if (!registrar && i >= 0) {
+      const c = ciencias.splice(i, 1)[0];
+      if (c.idComentario) comentarios = comentarios.filter(x => x.id !== c.idComentario);
+      hist(d.idDemanda, c.tipo === 'ciente' ? 'Desfez ciência' : 'Desfez não cumprida', '');
+    }
+    return { ciencias: listaCien(d.idDemanda), comentarios: listaCom(d.idDemanda) };
+  }
   const listaCom = id => clone(comentarios.filter(c => c.idDemanda === id).map(c => ({ id: c.id, idDemanda: c.idDemanda, autor: c.autor, texto: c.texto, dataHora: c.dataHora, editadoEm: c.editadoEm, meu: c.email === sessao.email, podeAlterar: c.email === sessao.email || gest() })));
   const listaFb = () => clone(feedback.slice().sort((a, b) => b.dataHora.localeCompare(a.dataHora)).map(f => Object.assign({}, f, { meu: f.email === sessao.email })));
   const agoraDemo = () => dia(0, new Date().getHours(), new Date().getMinutes());
@@ -231,6 +254,8 @@
       if (!/^\d{4,12}$/.test(String(d.codigo || ''))) throw erro('No modo demonstração, digite qualquer código de 4 a 12 números.', 'LOGIN');
       return rotas.login(d);
     },
+    'ciencia.registrar'(d) { return mockCiencia(d, true); },
+    'ciencia.desfazer'(d) { return mockCiencia(d, false); },
     bootstrap() {
       const r = { usuario: sessao, colunas: colunas.filter(c => c.ativa !== false), etiquetas, tipos, versao: '6.5.3', hoje: dia(0), janelaConsultor: 7, secoesOS: ['P3', '2ª CIA'],
         termosPendentes: !termosAceitos[sessao.email] && !(usuariosDemo.find(u => u.email === sessao.email) || {}).termosEm };
@@ -249,6 +274,12 @@
       r.escalasHoje = listaEsc().filter(e => e.tipo === 'Diária' && e.referencia === dia(0));
       r.comentarios = {};
       r.demandas.forEach(d => { const n = comentarios.filter(c => c.idDemanda === d.ID).length; if (n) r.comentarios[d.ID] = n; });
+      r.ciencias = {};
+      r.demandas.forEach(d => {
+        const cs = ciencias.filter(c => c.idDemanda === d.ID);
+        if (gest()) { if (cs.length) r.ciencias[d.ID] = { cientes: cs.filter(c => c.tipo === 'ciente').length, naoCumpridas: cs.filter(c => c.tipo === 'nao_cumprida').length }; }
+        else { const eu = cs.filter(c => c.email === sessao.email).map(c => c.tipo).sort(); if (eu.length) r.ciencias[d.ID] = { eu }; }
+      });
       if (gest()) r.reunioes = listaReu();
       if (sessao.perfil === 'Administrador') r.feedbackAbertos = feedback.filter(f => f.status === 'Aberto').length;
       return clone(r);
@@ -433,7 +464,7 @@
     'comentarios.listar'(d) {
       const dem = demandas.find(x => x.ID === d.idDemanda);
       if (!gest() && !visivelCons(dem)) throw erro('Sem permissão.', 'PERMISSAO');
-      const r = { comentarios: listaCom(d.idDemanda) };
+      const r = { comentarios: listaCom(d.idDemanda), ciencias: listaCien(d.idDemanda) };
       if (gest()) r.historico = clone(histDemo[d.idDemanda] || []);
       return r;
     },
