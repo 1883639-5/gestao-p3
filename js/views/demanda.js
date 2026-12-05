@@ -813,6 +813,7 @@
 
     form.onsubmit = async ev => {
       ev.preventDefault();
+      if (salvando) return; // já salvando ou esperando a conferência: o segundo clique não grava outra vez
       const erro = $('#fm-erro', camada.el);
       erro.innerHTML = '';
       $$('.invalido', form).forEach(x => x.classList.remove('invalido'));
@@ -832,7 +833,13 @@
       if (!msg && Object.values(equipes).some(n => !Number.isInteger(n) || n < 1 || n > 99)) msg = 'Número de equipes inválido.';
       // Conferência ainda pendente: espera o resultado antes de decidir (o aviso pode pedir confirmação).
       if (!msg && mapaTimer) { clearTimeout(mapaTimer); mapaTimer = null; mapaPromessa = rodarConferencia(); }
-      if (!msg && mapaPromessa) { try { await mapaPromessa; } catch (e) {} }
+      if (!msg && mapaPromessa) {
+        // Enquanto espera: botão travado e o formulário não fecha (salvando), para não gravar duas vezes nem depois de cancelar.
+        const bt = $('#fm-salvar', camada.el), rotulo = bt.innerHTML;
+        salvando = true; bt.disabled = true; bt.innerHTML = P3.spinner() + ' Conferindo o Mapa Força…';
+        try { await mapaPromessa; } catch (e) {}
+        salvando = false; bt.disabled = false; bt.innerHTML = rotulo;
+      }
       const cienteMapa = $('#fm-ciente-mapa', camada.el);
       if (!msg && cienteMapa && !cienteMapa.checked) msg = 'Confirme que está ciente do conflito no Mapa Força.';
       const temReu = $('#fm-tem-reu', camada.el).checked;
