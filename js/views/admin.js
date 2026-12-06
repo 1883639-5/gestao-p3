@@ -236,7 +236,8 @@
           <div class="uso-barra" role="progressbar" aria-label="Transferência para o Google Drive" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(tf.feitos / Math.max(1, tf.feitos + tf.restantes) * 100)}"><span class="uso-verde" style="width:${Math.min(100, tf.feitos / Math.max(1, tf.feitos + tf.restantes) * 100)}%"></span></div>
         </div>
         <p class="texto-3">Continua sozinha, mesmo que você feche a página. Esta tela se atualiza a cada poucos segundos.</p>
-        <button class="btn" id="esp-atualizar">Atualizar</button>`
+        <div class="sis-acoes"><button class="btn" id="esp-atualizar">Atualizar</button>
+          <button class="btn" id="esp-continuar" title="Use se o andamento parou: retoma a transferência de onde ficou">Continuar agora</button></div>`
       : (totalAntigos ? `<button class="btn btn-primario" id="esp-transferir">${ICON('externo', 16)} Transferir para o Google Drive</button>` : '');
     const ultimaTransferencia = tf && tf.terminadoEm
       ? `<p class="texto-2">Última transferência em ${esc(P3.fmtDataHora(tf.terminadoEm))}: ${tf.feitos} ${tf.feitos === 1 ? 'arquivo' : 'arquivos'} (${fmtBytes(tf.bytes)}).${tf.falhas ? ` <strong>${tf.falhas} ${tf.falhas === 1 ? 'não foi transferido' : 'não foram transferidos'}</strong>${tf.ultimoErro ? ': ' + esc(tf.ultimoErro) : ''}.` : ''}</p>` : '';
@@ -307,6 +308,12 @@
     }
     const at = $('#esp-atualizar', el);
     if (at) at.onclick = () => { espaco = null; desenhar(el); };
+    const co = $('#esp-continuar', el);
+    if (co) co.onclick = async () => {
+      co.disabled = true; co.innerHTML = P3.spinner() + ' Continuando…';
+      try { await P3_API.call('transferencia.iniciar', { meses: espaco.transferencia.meses }); P3.toast('Transferência retomada.'); } catch (e) { P3.falha(e); }
+      espaco = null; desenhar(el);
+    };
     const tr = $('#esp-transferir', el);
     if (tr) tr.onclick = async () => {
       const a = espaco.antigos, n = a.anexos.n + a.escalas.n;
