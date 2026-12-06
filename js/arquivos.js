@@ -58,7 +58,8 @@
     const aviso = w ? null : P3.toast('Baixando arquivo…');
     try {
       const r = await P3_API.call('arquivo.baixar', { tipo, id });
-      const url = URL.createObjectURL(blobDe(r.base64, r.mime, r.nome));
+      // Supabase devolve o arquivo já como Blob; o Apps Script, em base64.
+      const url = URL.createObjectURL(r.blob ? new Blob([r.blob], { type: r.mime }) : blobDe(r.base64, r.mime, r.nome));
       if (w && !w.closed) {
         w.location.href = url;
       } else {

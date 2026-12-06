@@ -87,7 +87,7 @@
      O erro vem com o código no hint (SESSAO, VALIDACAO…). Leituras: 10 s e uma repetição.
      Gravações levam um _rid e são repetidas até 3 vezes com o mesmo _rid: se a resposta se perdeu,
      o banco devolve a resposta já dada sem gravar de novo. [v6.6 etapa 4] */
-  const SO_LEITURA = /^(bootstrap|config\.publica|arquivo\.baixar|usuario\.historico|[a-z]+\.(listar|dados|conferir))$/;
+  const SO_LEITURA = /^(bootstrap|config\.publica|arquivo\.baixar|usuario\.historico|[a-z]+\.(listar|dados|conferir|espaco))$/;
 
   async function rpcUmaVez(nome, data, limite) {
     const ctrl = new AbortController();
@@ -119,6 +119,13 @@
       const { error } = sessao && sessao.user && sessao.user.is_anonymous ? { error: null } : await sb.auth.signInAnonymously();
       if (error) throw Object.assign(new Error('Não foi possível entrar no modo de teste agora. Tente de novo em instantes.'), { code: 'LOGIN' });
     }
+    if (action === 'anexo.enviar' || action === 'escala.enviar') return enviarArquivo(api, action, data);
+    if (action === 'arquivo.baixar') return baixarArquivo(api, data, t0);
+    return chamarRpc(api, action, data, t0);
+  }
+
+  /** Uma ação do site = uma função do banco, com repetição e medição. */
+  async function chamarRpc(api, action, data, t0) {
     const nome = action.replace(/\./g, '_').toLowerCase();
     const leitura = SO_LEITURA.test(action);
     // O token do Google só serve para entrar no Supabase: não vai para o banco.
@@ -165,7 +172,102 @@
     // Código de teste errado volta como resposta (para o banco contar a tentativa) e vira erro aqui.
     if (action === 'login.teste' && resp && resp.autorizado === false) throw Object.assign(new Error(resp.erro || 'Código de teste incorreto.'), { code: 'LOGIN' });
     if (/^login(\.teste)?$/.test(action) && resp && resp.autorizado) resp.token = 'sb:' + resp.usuario.email;   // a cópia local fica ligada ao usuário
+    // Ações que liberam arquivos devolvem {resposta, _remover}: o banco não apaga do Storage, quem apaga é o site.
+    if (resp && typeof resp === 'object' && !Array.isArray(resp) && Array.isArray(resp._remover)) {
+      await removerDoStorage(resp._remover);
+      return resp.resposta;
+    }
     return resp;
+  }
+
+  /* ---------- Arquivos no Supabase Storage (v6.6, etapa 7a) ----------
+     Enviar: reservar (o banco valida e dá o caminho) → subir direto no Storage → confirmar (o banco confere o tamanho).
+     Abrir: o banco confere a permissão e diz o caminho; o arquivo vem direto do Storage. */
+  const BUCKET = 'arquivos';
+
+  function erroArquivo(msg) { return Object.assign(new Error(msg), { code: 'ARQUIVO' }); }
+
+  /** Espera a promessa até o limite; nunca lança: devolve {perdida: 'tempo'|'rede'} ou o resultado {data, error}. */
+  function comLimite(promessa, ms) {
+    return new Promise(ok => {
+      const relogio = setTimeout(() => ok({ perdida: 'tempo' }), ms);
+      Promise.resolve(promessa).then(r => { clearTimeout(relogio); ok(r || {}); }, () => { clearTimeout(relogio); ok({ perdida: 'rede' }); });
+    });
+  }
+
+  /** Status HTTP de um erro do Storage (0 = falha de rede, sem resposta). */
+  function statusDoStorage(erro) {
+    return Number(erro && (erro.statusCode || erro.status)) || 0;
+  }
+
+  async function subirParaStorage(caminho, bytes, mime, nome) {
+    const limites = [120000, 120000];
+    const perdas = [];
+    for (let i = 0; i < limites.length; i++) {
+      const t1 = performance.now();
+      const r = await comLimite(sb.storage.from(BUCKET).upload(caminho, bytes, { contentType: mime, upsert: false }), limites[i]);
+      const status = statusDoStorage(r.error);
+      // 409: o arquivo já chegou (a resposta anterior é que se perdeu).
+      if (!r.perdida && (!r.error || status === 409 || /already exists|duplicate/i.test(r.error.message || ''))) {
+        anotarFalhas(perdas);
+        medir(perdas.length ? 'arquivo.subir (2ª tentativa)' : 'arquivo.subir', Math.round(performance.now() - t1), 0);
+        return;
+      }
+      if (r.error && status === 413) { anotarFalhas(perdas); throw erroArquivo('"' + nome + '" passa de 5 MB.'); }
+      if (r.error && status >= 400 && status < 500) break;   // recusado (política, tipo…): repetir não adianta
+      perdas.push({ h: new Date().toISOString(), a: 'arquivo.subir', n: i + 1, t: r.perdida || 'rede', ms: Math.round(performance.now() - t1), s: status });
+      if (i + 1 < limites.length) await new Promise(ok => setTimeout(ok, PAUSAS[i]));
+    }
+    anotarFalhas(perdas);
+    medir('arquivo.subir (falhou)', 0, 0);
+    throw erroArquivo('Não foi possível enviar o arquivo agora. Tente de novo.');
+  }
+
+  async function enviarArquivo(api, action, data) {
+    const dados = Object.assign({}, data);
+    const base64 = dados.base64;
+    delete dados.base64;
+    let bytes;
+    try {
+      const bin = atob(String(base64 || ''));
+      bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    } catch (e) {
+      throw Object.assign(new Error('Arquivo corrompido. Tente de novo.'), { code: 'VALIDACAO' });
+    }
+    dados.arquivo = action === 'anexo.enviar' ? 'anexo' : 'escala';
+    dados.tamanho = bytes.length;
+    const reserva = await chamarRpc(api, 'arquivo.reservar', dados, performance.now());
+    await subirParaStorage(reserva.caminho, bytes, dados.mime, dados.nomeArquivo);
+    return chamarRpc(api, 'arquivo.confirmar', { caminho: reserva.caminho }, performance.now());
+  }
+
+  async function baixarArquivo(api, data, t0) {
+    const info = await chamarRpc(api, 'arquivo.baixar', data, t0);
+    const limites = [40000, 60000];
+    const perdas = [];
+    for (let i = 0; i < limites.length; i++) {
+      const t1 = performance.now();
+      const r = await comLimite(sb.storage.from(BUCKET).download(info.caminho), limites[i]);
+      if (!r.perdida && !r.error && r.data) {
+        anotarFalhas(perdas);
+        medir(perdas.length ? 'arquivo.abrir (2ª tentativa)' : 'arquivo.abrir', Math.round(performance.now() - t1), 0);
+        return { nome: info.nome, mime: info.mime, blob: r.data };
+      }
+      const status = statusDoStorage(r.error);
+      perdas.push({ h: new Date().toISOString(), a: 'arquivo.abrir', n: i + 1, t: r.perdida || 'rede', ms: Math.round(performance.now() - t1), s: status });
+      if (status >= 400 && status < 500) break;
+      if (i + 1 < limites.length) await new Promise(ok => setTimeout(ok, PAUSAS[i]));
+    }
+    anotarFalhas(perdas);
+    medir('arquivo.abrir (falhou)', 0, 0);
+    throw erroArquivo('Não foi possível abrir o arquivo agora. Tente de novo.');
+  }
+
+  /** Apaga objetos do Storage. Falha não atrapalha: o arquivo vira "sem uso" e o medidor mostra. */
+  async function removerDoStorage(caminhos) {
+    if (!caminhos.length) return;
+    await comLimite(sb.storage.from(BUCKET).remove(caminhos), 20000);
   }
 
   function lerToken() {
