@@ -75,6 +75,12 @@
     if (P3.ehAdmin()) {
       const s = P3.state.solicitacoesPendentes || 0, f = P3.state.feedbackAbertos || 0;
       if (s) out.push({ nivel: 'info', ico: 'usuarios', titulo: s === 1 ? '1 pedido de acesso aguardando' : s + ' pedidos de acesso aguardando', texto: 'Aprove ou recuse na Administração.', link: '#/admin' });
+      const esp = P3.state.espaco;   // só no Supabase (v6.6): uso do plano gratuito
+      if (esp && esp.limiteArquivos) {
+        const pa = esp.arquivos / esp.limiteArquivos * 100, pb = esp.banco / esp.limiteBanco * 100, pm = Math.max(pa, pb);
+        if (pm >= 70) out.push({ nivel: pm >= 85 ? 'perigo' : 'atencao', ico: 'banco', titulo: 'Espaço do Supabase em ' + Math.floor(pm) + '%',
+          texto: 'Arquivos ' + Math.floor(pa) + '% · Banco ' + Math.floor(pb) + '%. Veja em Administração → Espaço.', link: '#/admin', abaAdmin: 'espaco' });
+      }
       if (f) out.push({ nivel: 'info', ico: 'atualizacoes', titulo: f === 1 ? '1 bug/sugestão em aberto' : f + ' bugs/sugestões em aberto', texto: 'Veja em Atualizações.', link: '#/atualizacoes' });
     }
     return out;
@@ -147,6 +153,7 @@
 
     P3.$$('[data-abrir]', el).forEach(b => b.onclick = () => P3.abrirDemanda(b.dataset.abrir));
     P3.$$('button[data-alerta]', el).forEach(b => b.onclick = () => { const a = alertas[b.dataset.alerta]; if (a.reu) P3.abrirEm = 'reunioes'; if (a.abrir) P3.abrirDemanda(a.abrir); });
+    P3.$$('a[data-alerta]', el).forEach(a => a.onclick = () => { const x = alertas[a.dataset.alerta]; if (x.abaAdmin) P3.abaAdmin = x.abaAdmin; });
     P3.$$('[data-escala]', el).forEach(b => b.onclick = () => { const e = eh.find(x => x.id === b.dataset.escala); P3.abrirArquivo('escala', e.id, e.nome); });
   };
 

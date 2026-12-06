@@ -1,4 +1,4 @@
-/* Administração: usuários, solicitações de acesso, colunas do Kanban, auditoria, backup e desempenho. */
+/* Administração: usuários, solicitações de acesso, colunas do Kanban, auditoria, backup, desempenho e espaço (Supabase). */
 (function () {
   const { esc, $, $$ } = P3;
   let aba = 'usuarios';
@@ -201,12 +201,100 @@
       <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>Para restaurar, abra a cópia desejada, confira os dados e copie as abas para a planilha principal (ou peça ajuda à P/3 antes). Depois de mexer na planilha à mão, execute <b>limparCacheSistema</b> no editor.</span></p>`;
   }
 
+  /* ---------- Espaço (Supabase, v6.6 etapa 7a) ---------- */
+  let espaco = null, mesesEspaco = 12, zero12 = false;
+  const corUso = p => p <= 70 ? 'verde' : p <= 85 ? 'ambar' : 'vermelho';
+  const fmtBytes = b => b >= 1073741824 ? (b / 1073741824).toFixed(2).replace('.', ',') + ' GB' : P3.tamanhoArq(b);
+  const fmtPct = p => p.toFixed(1).replace('.', ',') + '%';
+
+  function barraUso(rotulo, usados, limite) {
+    const pct = limite ? usados / limite * 100 : 0;
+    return `<div class="uso">
+      <div class="uso-topo"><span>${rotulo}</span><strong>${fmtBytes(usados)} de ${fmtBytes(limite)} · ${fmtPct(pct)}</strong></div>
+      <div class="uso-barra" role="progressbar" aria-label="${rotulo}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><span class="uso-${corUso(pct)}" style="width:${Math.min(100, pct)}%"></span></div>
+    </div>`;
+  }
+
+  function abaEspaco() {
+    if (!espaco) return '<div class="skeleton" style="height:140px;margin-bottom:16px"></div><div class="skeleton" style="height:220px"></div>';
+    if (espaco.erro) return `<div class="vazio vazio-grande"><h2>Não foi possível medir o espaço</h2><p class="texto-2">${esc(espaco.erro)}</p>
+      <button class="btn" id="esp-tentar">Tentar de novo</button></div>`;
+    const e = espaco, a = e.antigos, tr = e.trafego;
+    let ref = '';
+    try { ref = new URL(window.P3_CONFIG.SUPABASE_URL).host.split('.')[0]; } catch (x) { ref = ''; }
+    const totalAntigos = a.anexos.n + a.escalas.n;
+    const prazos = zero12 || a.meses !== 12
+      ? `<div class="uso-prazos"><span class="texto-3">Prazo:</span>${[12, 9, 6].filter(m => m === 12 || zero12).map(m => `<button class="btn btn-pequeno${a.meses === m ? ' btn-primario' : ''}" data-meses="${m}">${m} meses</button>`).join('')}</div>` : '';
+    return `
+      <section class="painel sis-card">
+        <header class="painel-cab"><h2>${ICON('banco', 16)} Espaço no Supabase</h2><span class="texto-3">plano gratuito</span></header>
+        <div class="painel-pad">
+          ${barraUso('Arquivos', e.arquivos.usados, e.arquivos.limite)}
+          ${barraUso('Banco de dados', e.banco.usados, e.banco.limite)}
+          <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>Verde até 70%, amarelo até 85%, vermelho acima. A partir de 70% a tela Hoje avisa o Administrador.</span></p>
+        </div>
+      </section>
+      <section class="painel sis-card">
+        <header class="painel-cab"><h2>${ICON('velocidade', 16)} Tráfego deste mês (estimativa)</h2><span class="texto-3">${esc(tr.mes)}</span></header>
+        <div class="painel-pad">
+          ${barraUso('Arquivos abertos e enviados pelo sistema', tr.baixadosBytes + tr.enviadosBytes, tr.limite)}
+          <div class="sis-linha"><span class="texto-3">Abertos</span><strong>${tr.baixados} · ${fmtBytes(tr.baixadosBytes)}</strong></div>
+          <div class="sis-linha"><span class="texto-3">Enviados</span><strong>${tr.enviados} · ${fmtBytes(tr.enviadosBytes)}</strong></div>
+          <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>Só conta os arquivos abertos e enviados pelo sistema. O número exato está no painel do Supabase.
+            ${ref ? `<a href="https://supabase.com/dashboard/project/${encodeURIComponent(ref)}/usage" target="_blank" rel="noopener">Abrir o painel do Supabase</a>` : ''}</span></p>
+        </div>
+      </section>
+      <section class="painel">
+        <header class="painel-cab"><h2>Arquivos com mais de ${a.meses} meses</h2><span class="texto-3">anexos de demandas concluídas e escalas</span></header>
+        <div class="painel-pad">
+          <div class="sis-linha"><span class="texto-3">Anexos</span><strong>${a.anexos.n} · ${fmtBytes(a.anexos.bytes)}</strong></div>
+          <div class="sis-linha"><span class="texto-3">Escalas</span><strong>${a.escalas.n} · ${fmtBytes(a.escalas.bytes)}</strong></div>
+          <p class="texto-2">${totalAntigos ? `Depois da transferência, os arquivos ocupariam ${fmtBytes(a.depois)}.` : `Nenhum arquivo com mais de ${a.meses} meses.`}</p>
+          ${prazos}
+          <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>A transferência para o Google Drive ainda não está disponível no ambiente de teste.</span></p>
+        </div>
+      </section>
+      <section class="painel">
+        <header class="painel-cab"><h2>Arquivos sem uso</h2><span class="texto-3">envios que não terminaram ou arquivos que não foram apagados</span></header>
+        <div class="painel-pad">
+          <p class="texto-2">${e.orfaos.n ? `${e.orfaos.n} ${e.orfaos.n === 1 ? 'arquivo' : 'arquivos'} (${fmtBytes(e.orfaos.bytes)}) sem anexo nem escala.` : 'Nada para limpar.'}</p>
+          ${e.orfaos.n ? `<button class="btn" id="esp-limpar">${ICON('lixo', 16)} Limpar</button>` : ''}
+        </div>
+      </section>`;
+  }
+
+  function ligarEspaco(el) {
+    if (!espaco) {
+      P3_API.call('admin.espaco', { meses: mesesEspaco }).then(r => {
+        espaco = r;
+        if (mesesEspaco === 12) zero12 = r.antigos.anexos.n + r.antigos.escalas.n === 0;
+        if (aba === 'espaco') desenhar(el);
+      }).catch(e => { P3.falha(e); espaco = { erro: e.message }; if (aba === 'espaco') desenhar(el); });
+      return;
+    }
+    const t = $('#esp-tentar', el);
+    if (t) t.onclick = () => { espaco = null; desenhar(el); };
+    $$('[data-meses]', el).forEach(b => b.onclick = () => { mesesEspaco = Number(b.dataset.meses); espaco = null; desenhar(el); });
+    const l = $('#esp-limpar', el);
+    if (l) l.onclick = async () => {
+      const o = espaco.orfaos;
+      if (!await P3.confirmar('Limpar arquivos sem uso?', `${o.n} ${o.n === 1 ? 'arquivo' : 'arquivos'} (${fmtBytes(o.bytes)}) que não pertencem a nenhum anexo nem escala serão apagados.`, 'Limpar', true)) return;
+      l.disabled = true; l.innerHTML = P3.spinner() + ' Limpando…';
+      try {
+        const r = await P3_API.call('arquivos.limpar', {});
+        P3.toast(r.n === 1 ? '1 arquivo apagado.' : r.n + ' arquivos apagados.');
+      } catch (e) { P3.falha(e); }
+      espaco = null; desenhar(el);
+    };
+  }
+
   /* ---------- Desempenho [v6.5.3] ---------- */
   let desempenho = null;
   const NOMES_ACAO = { bootstrap: 'Abrir / atualizar o sistema', login: 'Entrar', 'demanda.salvar': 'Salvar demanda', 'demanda.mover': 'Mover cartão',
     'demanda.arquivar': 'Arquivar demanda', 'comentario.salvar': 'Comentar', 'comentarios.listar': 'Abrir comentários', 'anexos.listar': 'Listar anexos',
     'anexo.enviar': 'Enviar anexo', 'arquivo.baixar': 'Abrir arquivo', 'admin.dados': 'Abrir Administração', 'escalas.listar': 'Abrir Escalas',
-    'documentos.listar': 'Abrir Documentos', 'numeracao.listar': 'Abrir Numeração', 'reuniao.salvar': 'Salvar reunião', 'logout': 'Sair' };
+    'documentos.listar': 'Abrir Documentos', 'escala.enviar': 'Enviar escala', 'arquivo.reservar': 'Reservar envio de arquivo', 'arquivo.subir': 'Enviar arquivo (Storage)',
+    'arquivo.confirmar': 'Confirmar envio de arquivo', 'arquivo.abrir': 'Abrir arquivo (Storage)', 'admin.espaco': 'Abrir Espaço', 'arquivos.limpar': 'Limpar arquivos sem uso', 'numeracao.listar': 'Abrir Numeração', 'reuniao.salvar': 'Salvar reunião', 'logout': 'Sair' };
   const nomeAcao = k => { const m = /^(.*?)( \((?:falhou|\dª tentativa)\))?$/.exec(k); return (NOMES_ACAO[m[1]] || m[1]) + (m[2] || ''); };
   const seg = ms => ms >= 1000 ? (ms / 1000).toFixed(1).replace('.', ',') + ' s' : ms + ' ms';
   const TIPOS_FALHA = { tempo: 'Sem resposta', corpo: 'Resposta parou no meio', rede: 'Sem conexão', resposta: 'Resposta inválida', andamento: 'Ainda em andamento' };
@@ -325,15 +413,16 @@
     const n = dados.solicitacoes.length;
     P3.state.solicitacoesPendentes = n;
     P3.atualizarBadges();
-    const abas = [['usuarios', 'Usuários', 'usuarios'], ['solicitacoes', 'Solicitações', 'caixa'], ['colunas', 'Colunas', 'colunas'], ['auditoria', 'Auditoria', 'historico'], ['sistema', 'Backup', 'banco'], ['desempenho', 'Desempenho', 'velocidade']];
+    const abas = [['usuarios', 'Usuários', 'usuarios'], ['solicitacoes', 'Solicitações', 'caixa'], ['colunas', 'Colunas', 'colunas'], ['auditoria', 'Auditoria', 'historico'], ['sistema', 'Backup', 'banco'], ['desempenho', 'Desempenho', 'velocidade']].concat(P3_API.supabase ? [['espaco', 'Espaço', 'banco']] : []);
     el.innerHTML = `
       <div class="abas">${abas.map(([id, rot, ico]) => `<button class="aba${aba === id ? ' ativa' : ''}" data-aba="${id}">${ICON(ico, 16)} ${rot}${id === 'solicitacoes' && n ? ` <b class="badge">${n}</b>` : ''}</button>`).join('')}</div>
-      <div class="admin-corpo">${aba === 'usuarios' ? abaUsuarios() : aba === 'solicitacoes' ? abaSolicitacoes() : aba === 'colunas' ? abaColunas() : aba === 'sistema' ? abaSistema() : aba === 'desempenho' ? abaDesempenho() : abaAuditoria()}</div>`;
+      <div class="admin-corpo">${aba === 'usuarios' ? abaUsuarios() : aba === 'solicitacoes' ? abaSolicitacoes() : aba === 'colunas' ? abaColunas() : aba === 'sistema' ? abaSistema() : aba === 'desempenho' ? abaDesempenho() : aba === 'espaco' ? abaEspaco() : abaAuditoria()}</div>`;
 
     $$('[data-aba]', el).forEach(b => b.onclick = () => { aba = b.dataset.aba; desenhar(el); });
     if (aba === 'colunas') ligarColunas(el);
     if (aba === 'sistema') ligarSistema(el);
     if (aba === 'desempenho') ligarDesempenho(el);
+    if (aba === 'espaco') ligarEspaco(el);
 
     const novo = $('#ad-novo', el);
     if (novo) novo.onsubmit = async ev => {
@@ -385,7 +474,8 @@
     el.innerHTML = `<div class="abas"><div class="skeleton" style="height:36px;width:320px"></div></div>
       <div class="skeleton" style="height:140px;margin-bottom:16px"></div><div class="skeleton" style="height:320px"></div>`;
     try {
-      colunas = null; editCol = null; sistema = null; desempenho = null;
+      colunas = null; editCol = null; sistema = null; desempenho = null; espaco = null;
+      if (P3.abaAdmin) { aba = P3.abaAdmin; P3.abaAdmin = null; }   // vindo de um aviso da tela Hoje
       dados = await P3_API.call('admin.dados');
       if (location.hash.indexOf('#/admin') === 0 || !location.hash) desenhar(el);
     } catch (e) {

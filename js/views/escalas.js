@@ -95,7 +95,7 @@
             <label class="chip-check"><input type="radio" name="cat" value="${k}"${k === cat ? ' checked' : ''}><i style="background:${cor}"></i>${k}</label>`).join('')}</div></div>
           <label class="campo"><span>Descrição <em class="texto-3">(opcional)</em></span><input name="titulo" maxlength="120" value="${esc(pre.titulo || '')}" placeholder="Ex.: ROCAM, Réveillon, Operação Verão"></label>
           <div class="campo"><span>Arquivo PDF *</span>${P3.areaSoltar('esc-soltar', subst ? 'Selecionar o novo PDF' : 'Selecionar PDF', false, true)}<div id="esc-arq"></div></div>
-          <p class="texto-3 esc-dica">${subst ? 'O PDF atual vai para a lixeira do Drive.' : 'Você pode publicar várias escalas no mesmo dia ou mês (ordinária, extrajornada, grupos táticos, eventos).'}</p>
+          <p class="texto-3 esc-dica">${subst ? (P3_API.supabase ? 'O PDF atual será apagado.' : 'O PDF atual vai para a lixeira do Drive.') : 'Você pode publicar várias escalas no mesmo dia ou mês (ordinária, extrajornada, grupos táticos, eventos).'}</p>
           <div id="esc-erro"></div>
         </form>
         <footer class="modal-rodape"><button type="button" class="btn" data-fechar>Cancelar</button>
@@ -136,7 +136,7 @@
         } catch (e) {
           if (e.code !== 'EXISTE') throw e;
           enviando = false;
-          if (!await P3.confirmar('Substituir escala?', `${e.message} Deseja substituir? O PDF anterior será enviado para a lixeira do Drive.`, 'Substituir', true)) {
+          if (!await P3.confirmar('Substituir escala?', `${e.message} Deseja substituir? O PDF anterior ${P3_API.supabase ? 'será apagado' : 'será enviado para a lixeira do Drive'}.`, 'Substituir', true)) {
             btn.disabled = false; btn.innerHTML = rotuloBtn;
             return;
           }
@@ -158,7 +158,7 @@
   }
 
   async function excluir(el, e) {
-    if (!await P3.confirmar('Excluir escala?', `"${nomeEscala(e)}" (${e.tipo.toLowerCase()} de ${rotRef(e.tipo, e.referencia)}) será removida e o PDF enviado para a lixeira do Drive. As outras escalas da mesma data continuam.`, 'Excluir', true)) return;
+    if (!await P3.confirmar('Excluir escala?', `"${nomeEscala(e)}" (${e.tipo.toLowerCase()} de ${rotRef(e.tipo, e.referencia)}) será removida e o PDF ${P3_API.supabase ? 'apagado' : 'enviado para a lixeira do Drive'}. As outras escalas da mesma data continuam.`, 'Excluir', true)) return;
     try {
       lista = await P3_API.call('escala.excluir', { id: e.id });
       P3.state.escalasHoje = lista.filter(x => x.tipo === 'Diária' && x.referencia === P3.hojeYmd());

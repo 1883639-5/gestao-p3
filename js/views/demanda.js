@@ -45,7 +45,7 @@
         } catch (e) { P3.falha(e); desenharAnexos(raiz, d, lista); }
       };
       $('[data-excluir-anexo]', el).onclick = async () => {
-        if (!await P3.confirmar('Excluir anexo?', `"${a.nome}" será removido da demanda e enviado para a lixeira do Drive.`, 'Excluir', true)) return;
+        if (!await P3.confirmar('Excluir anexo?', `"${a.nome}" será removido da demanda e ${P3_API.supabase ? 'apagado' : 'enviado para a lixeira do Drive'}.`, 'Excluir', true)) return;
         try {
           const nova = await P3_API.call('anexo.excluir', { id: a.id });
           P3.toast('Anexo excluído.');
