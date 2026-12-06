@@ -21,8 +21,10 @@
   const PAUSAS = [300, 800, 1500, 2500];        // pausa antes de cada repetição
 
   /** Quanto esperar em cada tentativa (ms). */
-  function limitesDe(acao) {
+  function limitesDe(acao, ponte) {
     if (/enviar$/.test(acao)) return [120000, 120000];
+    if (ponte && acao === 'backup.agora') return [150000, 150000];       // a planilha tem uma aba por tabela
+    if (ponte && acao === 'transferencia.iniciar') return [60000, 60000];  // a ponte processa 25 s antes de responder
     if (/^(backup\.agora|demandas\.arquivarLote)$/.test(acao)) return [60000, 60000];
     if (acao === 'arquivo.baixar') return [40000, 40000, 60000];      // até 5 MB em base64
     if (acao === 'bootstrap') return [12000, 12000, 15000, 20000];
@@ -30,12 +32,12 @@
   }
 
   /** Uma tentativa. O limite vale até o fim do corpo da resposta, não só até os cabeçalhos. */
-  async function tentar(corpo, limite) {
+  async function tentar(url, corpo, limite) {
     const ctrl = window.AbortController ? new AbortController() : null;
     const relogio = ctrl ? setTimeout(() => ctrl.abort(), limite) : null;
     let resp = null;
     try {
-      resp = await fetch(cfg.API_URL, {
+      resp = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: corpo,
@@ -50,10 +52,10 @@
     } finally { clearTimeout(relogio); }
   }
 
-  function erroDe(r, acao) {
-    if (r.tipo === 'resposta') return Object.assign(new Error('O Google devolveu uma resposta inválida (' + acao + '). Tente de novo em instantes.'), { code: 'RESPOSTA' });
+  function erroDe(r, acao, ponte) {
+    if (r.tipo === 'resposta') return Object.assign(new Error((ponte ? 'A ponte com o Google Drive devolveu' : 'O Google devolveu') + ' uma resposta inválida (' + acao + '). Tente de novo em instantes.'), { code: 'RESPOSTA' });
     if (r.tipo === 'rede') return Object.assign(new Error('Sem conexão com o servidor. Verifique sua internet.'), { code: 'REDE' });
-    return Object.assign(new Error('O servidor do Google não respondeu (' + acao + '), mesmo depois de várias tentativas. Se estava salvando, atualize e confira antes de repetir.'), { code: 'TEMPO' });
+    return Object.assign(new Error((ponte ? 'A ponte com o Google Drive não respondeu (' : 'O servidor do Google não respondeu (') + acao + '), mesmo depois de várias tentativas. Se estava salvando, atualize e confira antes de repetir.'), { code: 'TEMPO' });
   }
 
   /** Registro das tentativas perdidas, só neste navegador: hora, ação, tentativa, tipo, duração e status. [v6.5.7] */
@@ -82,11 +84,55 @@
     return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
   }
 
+  /* ---------- Apps Script (v6.5) e ponte com o Google Drive (v6.6 etapa 7b) ----------
+     O mesmo laço serve aos dois: o servidor oficial (API_URL) e a ponte (PONTE_URL). Nenhuma chamada espera para sempre.
+     O Google às vezes perde o pedido ou a resposta: quase sempre a resposta chega em 1 a 3 s, então a espera é curta
+     e o pedido é repetido com o mesmo identificador (rid): o servidor reconhece e não grava duas vezes.
+     [v6.5.5; esperas curtas na v6.5.7] */
+  async function chamarApps(api, url, token, action, data, t0, ponte) {
+    const rotulo = ponte ? 'ponte.' + action : action;
+    const limites = limitesDe(action, ponte);
+    const rid = novoRid();
+    const corpo = JSON.stringify({ action: action, token: token, data: data, rid: rid });
+    const perdas = [];
+    let json = null, erro = null, tentativa = 0;
+    while (tentativa < limites.length && !json) {
+      if (tentativa && performance.now() - t0 > AVISAR_APOS) window.dispatchEvent(new CustomEvent('p3:repetindo', { detail: action }));
+      const t1 = performance.now();
+      const r = await tentar(url, corpo, limites[tentativa]);
+      tentativa++;
+      if (r.json && r.json.code !== 'ANDAMENTO') { json = r.json; break; }
+      erro = r.json ? Object.assign(new Error(r.json.erro), { code: 'ANDAMENTO' }) : erroDe(r, action, ponte);
+      perdas.push({ h: new Date().toISOString(), a: rotulo, n: tentativa, t: r.json ? 'andamento' : r.tipo, ms: Math.round(performance.now() - t1), s: r.status || 0 });
+      if (tentativa >= 2 && navigator.onLine === false) break;
+      if (tentativa < limites.length) await new Promise(ok => setTimeout(ok, r.json ? 2500 : PAUSAS[tentativa - 1]));
+    }
+    if (json && json.rep && perdas.length) perdas[0].x = 1;   // o Google já tinha executado; só a resposta se perdeu
+    anotarFalhas(perdas);
+    if (!json) {
+      medir(rotulo + ' (falhou)', Math.round(performance.now() - t0), 0);
+      throw erro;
+    }
+
+    medir(tentativa > 1 ? rotulo + ' (' + tentativa + 'ª tentativa)' : rotulo, Math.round(performance.now() - t0), json.ms);
+    if (!json.ok) {
+      const err = Object.assign(new Error(json.erro || 'Erro inesperado.'), { code: json.code });
+      if (json.code === 'SESSAO') {
+        api.setToken(null);
+        window.dispatchEvent(new CustomEvent('p3:sessao-expirada', { detail: json.erro }));
+      }
+      throw err;
+    }
+    return json.data;
+  }
+
   /* ---------- Supabase (v6.6) ----------
      Cada ação vira uma função do banco: 'demanda.salvar' → rpc('demanda_salvar', { dados }).
      O erro vem com o código no hint (SESSAO, VALIDACAO…). Leituras: 10 s e uma repetição.
      Gravações levam um _rid e são repetidas até 3 vezes com o mesmo _rid: se a resposta se perdeu,
      o banco devolve a resposta já dada sem gravar de novo. [v6.6 etapa 4] */
+  // Ações que mexem no Google Drive passam pela ponte (Apps Script); as demais, pelo banco. [v6.6 etapa 7b]
+  const PONTE = /^(documento\.enviar|sistema\.dados|backup\.agora|transferencia\.iniciar)$/;
   const SO_LEITURA = /^(bootstrap|config\.publica|arquivo\.baixar|usuario\.historico|[a-z]+\.(listar|dados|conferir|espaco))$/;
 
   async function rpcUmaVez(nome, data, limite) {
@@ -121,7 +167,24 @@
     }
     if (action === 'anexo.enviar' || action === 'escala.enviar') return enviarArquivo(api, action, data);
     if (action === 'arquivo.baixar') return baixarArquivo(api, data, t0);
+    if (PONTE.test(action)) return chamarPonte(api, action, data, t0);
     return chamarRpc(api, action, data, t0);
+  }
+
+  /** Pede à ponte com o Google Drive. Quem chama é identificado pelo token de acesso do Supabase (o supabase-js o renova sozinho). */
+  async function chamarPonte(api, action, data, t0) {
+    if (!cfg.PONTE_URL) {
+      throw Object.assign(new Error('A ponte com o Google Drive ainda não está ligada no ambiente de teste.'), { code: 'INDISPONIVEL' });
+    }
+    const atual = await sb.auth.getSession().catch(() => null);
+    const sessao = atual && atual.data && atual.data.session;
+    if (!sessao || !sessao.access_token) {
+      const err = Object.assign(new Error('Sessão expirada. Entre novamente.'), { code: 'SESSAO' });
+      api.setToken(null);
+      window.dispatchEvent(new CustomEvent('p3:sessao-expirada', { detail: err.message }));
+      throw err;
+    }
+    return chamarApps(api, cfg.PONTE_URL, sessao.access_token, action, data, t0, true);
   }
 
   /** Uma ação do site = uma função do banco, com repetição e medição. */
@@ -244,6 +307,8 @@
 
   async function baixarArquivo(api, data, t0) {
     const info = await chamarRpc(api, 'arquivo.baixar', data, t0);
+    // Arquivo que está só no Google Drive: o banco confere a permissão e a ponte entrega o arquivo (em base64).
+    if (info && info.drive) return chamarPonte(api, 'arquivo.baixar', { tipo: data.tipo, id: data.id }, t0);
     const limites = [40000, 60000];
     const perdas = [];
     for (let i = 0; i < limites.length; i++) {
@@ -302,42 +367,7 @@
       }
       if (SUPA) return callSupabase(this, action, data || {}, t0);
 
-      // Nenhuma chamada espera para sempre. O Google às vezes perde o pedido ou a resposta: quase sempre a
-      // resposta chega em 1 a 3 s, então a espera é curta e o pedido é repetido com o mesmo identificador
-      // (rid): o servidor reconhece e não grava duas vezes. [v6.5.5; esperas curtas na v6.5.7]
-      const limites = limitesDe(action);
-      const rid = novoRid();
-      const corpo = JSON.stringify({ action: action, token: this.token, data: data || {}, rid: rid });
-      const perdas = [];
-      let json = null, erro = null, tentativa = 0;
-      while (tentativa < limites.length && !json) {
-        if (tentativa && performance.now() - t0 > AVISAR_APOS) window.dispatchEvent(new CustomEvent('p3:repetindo', { detail: action }));
-        const t1 = performance.now();
-        const r = await tentar(corpo, limites[tentativa]);
-        tentativa++;
-        if (r.json && r.json.code !== 'ANDAMENTO') { json = r.json; break; }
-        erro = r.json ? Object.assign(new Error(r.json.erro), { code: 'ANDAMENTO' }) : erroDe(r, action);
-        perdas.push({ h: new Date().toISOString(), a: action, n: tentativa, t: r.json ? 'andamento' : r.tipo, ms: Math.round(performance.now() - t1), s: r.status || 0 });
-        if (tentativa >= 2 && navigator.onLine === false) break;
-        if (tentativa < limites.length) await new Promise(ok => setTimeout(ok, r.json ? 2500 : PAUSAS[tentativa - 1]));
-      }
-      if (json && json.rep && perdas.length) perdas[0].x = 1;   // o Google já tinha executado; só a resposta se perdeu
-      anotarFalhas(perdas);
-      if (!json) {
-        medir(action + ' (falhou)', Math.round(performance.now() - t0), 0);
-        throw erro;
-      }
-
-      medir(tentativa > 1 ? action + ' (' + tentativa + 'ª tentativa)' : action, Math.round(performance.now() - t0), json.ms);
-      if (!json.ok) {
-        const err = Object.assign(new Error(json.erro || 'Erro inesperado.'), { code: json.code });
-        if (json.code === 'SESSAO') {
-          this.setToken(null);
-          window.dispatchEvent(new CustomEvent('p3:sessao-expirada', { detail: json.erro }));
-        }
-        throw err;
-      }
-      return json.data;
+      return chamarApps(this, cfg.API_URL, this.token, action, data || {}, t0, false);
     }
   };
 

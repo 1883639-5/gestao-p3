@@ -174,16 +174,21 @@
   let sistema = null;
   function abaSistema() {
     if (!sistema) return '<div class="skeleton" style="height:120px;margin-bottom:16px"></div><div class="skeleton" style="height:220px"></div>';
-    const s = sistema;
+    const s = sistema, sup = P3_API.supabase;
+    if (s.erro) {
+      return `<div class="aviso">${ICON('alerta', 16)}<div><strong>Não foi possível abrir o backup</strong><br>${esc(s.erro)}</div></div>
+        <div class="sis-acoes" style="margin-top:12px"><button class="btn" id="sis-tentar">Tentar de novo</button></div>`;
+    }
     if (!s.instalado && !s.backups.length) {
       return `<div class="aviso">${ICON('alerta', 16)}<div><strong>Backup automático ainda não instalado</strong><br>
-        No editor do Apps Script, execute a função <b>instalarFase4</b> uma vez. Ela cria a pasta de backups e o backup diário automático.</div></div>`;
+        ${sup ? 'No editor do Apps Script da ponte, execute a função <b>instalarPonte</b> uma vez. Ela cria as pastas no Drive e o backup diário automático.'
+          : 'No editor do Apps Script, execute a função <b>instalarFase4</b> uma vez. Ela cria a pasta de backups e o backup diário automático.'}</div></div>`;
     }
     return `<section class="painel sis-card">
-          <header class="painel-cab"><h2>${ICON('banco', 16)} Backup da planilha</h2>
+          <header class="painel-cab"><h2>${ICON('banco', 16)} ${sup ? 'Backup dos dados' : 'Backup da planilha'}</h2>
             <span class="selo ${s.automatico ? 'selo-verde' : 'selo-ambar'}">${s.automatico ? 'Automático ligado' : 'Automático desligado'}</span></header>
           <div class="painel-pad">
-            <p class="texto-2">${s.automatico ? `Uma cópia completa da planilha é feita todo dia entre ${s.hora}h e ${s.hora + 1}h.` : 'O backup diário não está agendado. Execute instalarFase4 no editor para ligar.'}
+            <p class="texto-2">${s.automatico ? (sup ? `Uma cópia das tabelas é feita todo dia entre ${s.hora}h e ${s.hora + 1}h numa planilha no Google Drive, e os arquivos novos também são copiados.` : `Uma cópia completa da planilha é feita todo dia entre ${s.hora}h e ${s.hora + 1}h.`) : `O backup diário não está agendado. Execute ${sup ? 'instalarPonte' : 'instalarFase4'} no editor para ligar.`}
               Cópias com mais de ${s.dias} dias vão para a lixeira automaticamente.</p>
             <div class="sis-linha"><span class="texto-3">Último backup</span><strong>${s.ultimo ? esc(P3.fmtDataHora(s.ultimo)) : '—'}</strong></div>
             <div class="sis-acoes"><button class="btn btn-primario" id="sis-backup">${ICON('banco', 16)} Fazer backup agora</button>
@@ -198,11 +203,11 @@
           <a class="btn-icone" href="${esc(b.url)}" target="_blank" rel="noopener" title="Abrir cópia no Google Planilhas">${ICON('externo', 16)}</a></div>`).join('')}</div>`
           : `<div class="vazio">${ICON('banco', 18)}<span>Nenhum backup ainda.</span></div>`}
       </section>
-      <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>Para restaurar, abra a cópia desejada, confira os dados e copie as abas para a planilha principal (ou peça ajuda à P/3 antes). Depois de mexer na planilha à mão, execute <b>limparCacheSistema</b> no editor.</span></p>`;
+      <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>${sup ? 'Para restaurar, abra a cópia desejada e confira os dados. Peça ajuda à P/3 antes de restaurar qualquer coisa: a restauração é feita no banco, não pelo site.' : 'Para restaurar, abra a cópia desejada, confira os dados e copie as abas para a planilha principal (ou peça ajuda à P/3 antes). Depois de mexer na planilha à mão, execute <b>limparCacheSistema</b> no editor.'}</span></p>`;
   }
 
   /* ---------- Espaço (Supabase, v6.6 etapa 7a) ---------- */
-  let espaco = null, mesesEspaco = 12, zero12 = false;
+  let espaco = null, mesesEspaco = 12, zero12 = false, relogioEspaco = null;
   const corUso = p => p <= 70 ? 'verde' : p <= 85 ? 'ambar' : 'vermelho';
   const fmtBytes = b => b >= 1073741824 ? (b / 1073741824).toFixed(2).replace('.', ',') + ' GB' : P3.tamanhoArq(b);
   const fmtPct = p => p.toFixed(1).replace('.', ',') + '%';
@@ -223,6 +228,18 @@
     let ref = '';
     try { ref = new URL(window.P3_CONFIG.SUPABASE_URL).host.split('.')[0]; } catch (x) { ref = ''; }
     const totalAntigos = a.anexos.n + a.escalas.n;
+    const tf = e.transferencia, cp = e.copias;
+    const andando = !!tf && !tf.terminadoEm;
+    const blocoTransferencia = andando
+      ? `<div class="uso" id="esp-andamento">
+          <div class="uso-topo"><span>Transferindo para o Google Drive</span><strong>${tf.feitos} de ${tf.feitos + tf.restantes} arquivos</strong></div>
+          <div class="uso-barra" role="progressbar" aria-label="Transferência para o Google Drive" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(tf.feitos / Math.max(1, tf.feitos + tf.restantes) * 100)}"><span class="uso-verde" style="width:${Math.min(100, tf.feitos / Math.max(1, tf.feitos + tf.restantes) * 100)}%"></span></div>
+        </div>
+        <p class="texto-3">Continua sozinha, mesmo que você feche a página. Esta tela se atualiza a cada poucos segundos.</p>
+        <button class="btn" id="esp-atualizar">Atualizar</button>`
+      : (totalAntigos ? `<button class="btn btn-primario" id="esp-transferir">${ICON('externo', 16)} Transferir para o Google Drive</button>` : '');
+    const ultimaTransferencia = tf && tf.terminadoEm
+      ? `<p class="texto-2">Última transferência em ${esc(P3.fmtDataHora(tf.terminadoEm))}: ${tf.feitos} ${tf.feitos === 1 ? 'arquivo' : 'arquivos'} (${fmtBytes(tf.bytes)}).${tf.falhas ? ` <strong>${tf.falhas} ${tf.falhas === 1 ? 'não foi transferido' : 'não foram transferidos'}</strong>${tf.ultimoErro ? ': ' + esc(tf.ultimoErro) : ''}.` : ''}</p>` : '';
     const prazos = zero12 || a.meses !== 12
       ? `<div class="uso-prazos"><span class="texto-3">Prazo:</span>${[12, 9, 6].filter(m => m === 12 || zero12).map(m => `<button class="btn btn-pequeno${a.meses === m ? ' btn-primario' : ''}" data-meses="${m}">${m} meses</button>`).join('')}</div>` : '';
     return `
@@ -251,9 +268,18 @@
           <div class="sis-linha"><span class="texto-3">Escalas</span><strong>${a.escalas.n} · ${fmtBytes(a.escalas.bytes)}</strong></div>
           <p class="texto-2">${totalAntigos ? `Depois da transferência, os arquivos ocupariam ${fmtBytes(a.depois)}.` : `Nenhum arquivo com mais de ${a.meses} meses.`}</p>
           ${prazos}
-          <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>A transferência para o Google Drive ainda não está disponível no ambiente de teste.</span></p>
+          ${blocoTransferencia}
+          ${ultimaTransferencia}
+          <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>Os arquivos transferidos continuam abrindo no sistema, só um pouco mais devagar: passam pelo Google Drive.</span></p>
         </div>
       </section>
+      ${cp ? `<section class="painel sis-card">
+        <header class="painel-cab"><h2>${ICON('banco', 16)} Cópia dos arquivos no Drive</h2><span class="texto-3">todo dia, entre 2h e 3h</span></header>
+        <div class="painel-pad">
+          <p class="texto-2">${cp.n ? `${cp.n} ${cp.n === 1 ? 'arquivo copiado' : 'arquivos copiados'} (${fmtBytes(cp.bytes)}), última cópia em ${esc(P3.fmtDataHora(cp.ultima))}.` : 'Nenhum arquivo copiado ainda.'}</p>
+          <p class="texto-3 etq-ajuda">${ICON('alerta', 14)}<span>Os arquivos que estão no Supabase também são copiados para o Google Drive, como segurança. A cópia de um arquivo excluído fica 30 dias.</span></p>
+        </div>
+      </section>` : ''}
       <section class="painel">
         <header class="painel-cab"><h2>Arquivos sem uso</h2><span class="texto-3">envios que não terminaram ou arquivos que não foram apagados</span></header>
         <div class="painel-pad">
@@ -274,6 +300,24 @@
     }
     const t = $('#esp-tentar', el);
     if (t) t.onclick = () => { espaco = null; desenhar(el); };
+    clearTimeout(relogioEspaco);
+    if (espaco.transferencia && !espaco.transferencia.terminadoEm) {     // acompanha a transferência sem o usuário precisar clicar
+      const atual = espaco;
+      relogioEspaco = setTimeout(() => { if (aba === 'espaco' && espaco === atual) { espaco = null; desenhar(el); } }, 15000);
+    }
+    const at = $('#esp-atualizar', el);
+    if (at) at.onclick = () => { espaco = null; desenhar(el); };
+    const tr = $('#esp-transferir', el);
+    if (tr) tr.onclick = async () => {
+      const a = espaco.antigos, n = a.anexos.n + a.escalas.n;
+      if (!await P3.confirmar('Transferir para o Google Drive?', `Transferir ${n} ${n === 1 ? 'arquivo' : 'arquivos'} (${fmtBytes(a.anexos.bytes + a.escalas.bytes)}) para o Google Drive? Eles continuarão abrindo, só mais devagar. A transferência continua sozinha, mesmo que você feche a página.`, 'Transferir')) return;
+      tr.disabled = true; tr.innerHTML = P3.spinner() + ' Iniciando…';
+      try {
+        await P3_API.call('transferencia.iniciar', { meses: a.meses });
+        P3.toast('Transferência iniciada.');
+      } catch (e) { P3.falha(e); }
+      espaco = null; desenhar(el);
+    };
     $$('[data-meses]', el).forEach(b => b.onclick = () => { mesesEspaco = Number(b.dataset.meses); espaco = null; desenhar(el); });
     const l = $('#esp-limpar', el);
     if (l) l.onclick = async () => {
@@ -294,7 +338,8 @@
     'demanda.arquivar': 'Arquivar demanda', 'comentario.salvar': 'Comentar', 'comentarios.listar': 'Abrir comentários', 'anexos.listar': 'Listar anexos',
     'anexo.enviar': 'Enviar anexo', 'arquivo.baixar': 'Abrir arquivo', 'admin.dados': 'Abrir Administração', 'escalas.listar': 'Abrir Escalas',
     'documentos.listar': 'Abrir Documentos', 'escala.enviar': 'Enviar escala', 'arquivo.reservar': 'Reservar envio de arquivo', 'arquivo.subir': 'Enviar arquivo (Storage)',
-    'arquivo.confirmar': 'Confirmar envio de arquivo', 'arquivo.abrir': 'Abrir arquivo (Storage)', 'admin.espaco': 'Abrir Espaço', 'arquivos.limpar': 'Limpar arquivos sem uso', 'numeracao.listar': 'Abrir Numeração', 'reuniao.salvar': 'Salvar reunião', 'logout': 'Sair' };
+    'arquivo.confirmar': 'Confirmar envio de arquivo', 'arquivo.abrir': 'Abrir arquivo (Storage)', 'admin.espaco': 'Abrir Espaço', 'arquivos.limpar': 'Limpar arquivos sem uso', 'numeracao.listar': 'Abrir Numeração', 'documento.enviar': 'Enviar documento', 'sistema.dados': 'Abrir Backup', 'backup.agora': 'Fazer backup agora', 'transferencia.iniciar': 'Transferir arquivos para o Drive',
+    'ponte.documento.enviar': 'Enviar documento (ponte do Drive)', 'ponte.arquivo.baixar': 'Abrir arquivo do Drive (ponte)', 'ponte.sistema.dados': 'Abrir Backup (ponte do Drive)', 'ponte.backup.agora': 'Fazer backup agora (ponte do Drive)', 'ponte.transferencia.iniciar': 'Transferir arquivos para o Drive (ponte)', 'reuniao.salvar': 'Salvar reunião', 'logout': 'Sair' };
   const nomeAcao = k => { const m = /^(.*?)( \((?:falhou|\dª tentativa)\))?$/.exec(k); return (NOMES_ACAO[m[1]] || m[1]) + (m[2] || ''); };
   const seg = ms => ms >= 1000 ? (ms / 1000).toFixed(1).replace('.', ',') + ' s' : ms + ' ms';
   const TIPOS_FALHA = { tempo: 'Sem resposta', corpo: 'Resposta parou no meio', rede: 'Sem conexão', resposta: 'Resposta inválida', andamento: 'Ainda em andamento' };
@@ -397,9 +442,11 @@
   function ligarSistema(el) {
     if (!sistema) {
       P3_API.call('sistema.dados').then(r => { sistema = r; if (aba === 'sistema') desenhar(el); })
-        .catch(e => { P3.falha(e); sistema = { instalado: false, backups: [] }; if (aba === 'sistema') desenhar(el); });
+        .catch(e => { P3.falha(e); sistema = { instalado: false, backups: [], erro: e.message }; if (aba === 'sistema') desenhar(el); });
       return;
     }
+    const nt = $('#sis-tentar', el);
+    if (nt) nt.onclick = () => { sistema = null; desenhar(el); };
     const b = $('#sis-backup', el);
     if (b) b.onclick = async () => {
       b.disabled = true; b.innerHTML = P3.spinner() + ' Copiando planilha…';
