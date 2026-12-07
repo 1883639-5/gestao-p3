@@ -5,6 +5,13 @@
   const COR_STATUS = { 'Aberto': 'selo-ambar', 'Em Análise': 'selo-indigo', 'Resolvido': 'selo-verde' };
 
   const VERSOES = [
+    { v: '6.6.0', data: 'Dezembro/2026', itens: [
+      'Sistema novo por dentro e muito mais rápido: os dados saíram da planilha para um banco de dados',
+      'Mapa Força: equipes lançadas, empenhadas e livres por dia e turno',
+      'Consultor registra ciência da demanda ou informa que não foi possível cumprir, com justificativa',
+      'Ordens de serviço separadas por seção (P3 e 2ª CIA)',
+      'Medidor de espaço e transferência dos arquivos antigos para o Google Drive',
+      'Backup automático todos os dias, com cópia dos arquivos'] },
     { v: '6.5.8', data: 'Dezembro/2026', itens: [
       'Nº do ofício deixou de ser obrigatório',
       'Novo campo Nº SISGCOP, destacado no topo da demanda (com botão Copiar) e com filtro nos relatórios'] },
