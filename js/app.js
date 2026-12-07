@@ -232,8 +232,11 @@
     area.innerHTML = `<div class="carregando">${spinner()} Carregando…</div>`;
     API.call('config.publica').then(cfg => {
       P3.SECOES = (cfg && cfg.secoes) || null;   // v6.6: só o Supabase manda a lista de seções
-      if (cfg && cfg.modoTeste) escolhaPerfil(area, true);
-      else loginGoogle(area, escuro);
+      if (cfg && cfg.modoTeste) {
+        escolhaPerfil(area, true);
+        // v6.6: no ambiente de teste os alunos entram pelo código e o Administrador cadastrado, pela Conta Google.
+        if (API.supabase && CFG.AMBIENTE === 'teste') googleNoTeste(area, escuro);
+      } else loginGoogle(area, escuro);
     }).catch(() => loginGoogle(area, escuro));
   };
 
@@ -280,6 +283,13 @@
     btn.onclick = ir;
     const cod = $('#lg-codigo', area);
     if (cod) cod.onkeydown = ev => { if (ev.key === 'Enter') ir(); };
+  }
+
+  function googleNoTeste(area, escuro) {
+    $('.login-nota').innerHTML = 'Modo de teste ativado pela P/3. Alunos entram com o código.';
+    area.insertAdjacentHTML('beforeend', `<p class="texto-3">Administrador cadastrado: entre com a Conta Google</p>
+      <div id="login-google" class="login-area"></div>`);
+    loginGoogle($('#login-google', area), escuro);
   }
 
   function loginGoogle(area, escuro) {
