@@ -133,7 +133,7 @@
      o banco devolve a resposta já dada sem gravar de novo. [v6.6 etapa 4] */
   // Ações que mexem no Google Drive passam pela ponte (Apps Script); as demais, pelo banco. [v6.6 etapa 7b]
   const PONTE = /^(documento\.enviar|sistema\.dados|backup\.agora|transferencia\.iniciar)$/;
-  const SO_LEITURA = /^(bootstrap|config\.publica|arquivo\.baixar|usuario\.historico|[a-z]+\.(listar|dados|conferir|espaco))$/;
+  const SO_LEITURA = /^(bootstrap|config\.publica|arquivo\.baixar|usuario\.historico|[a-z]+\.(listar|dados|conferir|espaco|estado))$/;
 
   async function rpcUmaVez(nome, data, limite) {
     const ctrl = new AbortController();

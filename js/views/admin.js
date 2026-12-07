@@ -208,6 +208,7 @@
 
   /* ---------- Espaço (Supabase, v6.6 etapa 7a) ---------- */
   let espaco = null, mesesEspaco = 12, zero12 = false, relogioEspaco = null;
+  let demo = null;   // {teste, permitido} — só no ambiente de teste (v6.6 etapa 8)
   const corUso = p => p <= 70 ? 'verde' : p <= 85 ? 'ambar' : 'vermelho';
   const fmtBytes = b => b >= 1073741824 ? (b / 1073741824).toFixed(2).replace('.', ',') + ' GB' : P3.tamanhoArq(b);
   const fmtPct = p => p.toFixed(1).replace('.', ',') + '%';
@@ -339,13 +340,43 @@
     };
   }
 
+  /* ---------- Demonstração (só no ambiente de teste, v6.6 etapa 8) ---------- */
+  function abaDemonstracao() {
+    return `<section class="painel">
+        <header class="painel-cab"><h2>${ICON('atualizar', 16)} Demonstração</h2><span class="texto-3">ambiente de teste</span></header>
+        <div class="painel-pad">
+          <p class="texto-2">Deixa o sistema pronto para uma instrução: apaga o que foi lançado e cria demandas, reuniões e comentários de exemplo com datas de hoje, além de lançamentos do Mapa Força para as duas próximas semanas.</p>
+          <ul class="texto-2">
+            <li><strong>Some:</strong> demandas (com comentários, anexos, ciências e reuniões), lançamentos do Mapa Força, auditoria, sugestões e bugs, pedidos de acesso pendentes.</li>
+            <li><strong>Fica:</strong> usuários, etiquetas, colunas, grupos do Mapa Força, Documentos PMPR e escalas.</li>
+          </ul>
+          <button class="btn btn-perigo" id="demo-recarregar">${ICON('atualizar', 16)} Recarregar demonstração</button>
+        </div>
+      </section>`;
+  }
+
+  function ligarDemonstracao(el) {
+    const b = $('#demo-recarregar', el);
+    if (!b) return;
+    b.onclick = async () => {
+      if (!await P3.confirmar('Recarregar a demonstração?', 'Isto apaga todas as demandas, reuniões, comentários, anexos e lançamentos do Mapa Força e cria exemplos novos com datas de hoje. Usuários, etiquetas e documentos ficam. Continuar?', 'Recarregar', true)) return;
+      b.disabled = true; b.innerHTML = P3.spinner() + ' Recarregando…';
+      try {
+        await P3_API.call('demo.recarregar', {});
+        P3.toast('Demonstração recarregada.');
+        if (P3.recarregar) await P3.recarregar(true);
+      } catch (e) { P3.falha(e); }
+      desenhar(el);
+    };
+  }
+
   /* ---------- Desempenho [v6.5.3] ---------- */
   let desempenho = null;
   const NOMES_ACAO = { bootstrap: 'Abrir / atualizar o sistema', login: 'Entrar', 'demanda.salvar': 'Salvar demanda', 'demanda.mover': 'Mover cartão',
     'demanda.arquivar': 'Arquivar demanda', 'comentario.salvar': 'Comentar', 'comentarios.listar': 'Abrir comentários', 'anexos.listar': 'Listar anexos',
     'anexo.enviar': 'Enviar anexo', 'arquivo.baixar': 'Abrir arquivo', 'admin.dados': 'Abrir Administração', 'escalas.listar': 'Abrir Escalas',
     'documentos.listar': 'Abrir Documentos', 'escala.enviar': 'Enviar escala', 'arquivo.reservar': 'Reservar envio de arquivo', 'arquivo.subir': 'Enviar arquivo (Storage)',
-    'arquivo.confirmar': 'Confirmar envio de arquivo', 'arquivo.abrir': 'Abrir arquivo (Storage)', 'admin.espaco': 'Abrir Espaço', 'arquivos.limpar': 'Limpar arquivos sem uso', 'numeracao.listar': 'Abrir Numeração', 'documento.enviar': 'Enviar documento', 'sistema.dados': 'Abrir Backup', 'backup.agora': 'Fazer backup agora', 'transferencia.iniciar': 'Transferir arquivos para o Drive',
+    'arquivo.confirmar': 'Confirmar envio de arquivo', 'arquivo.abrir': 'Abrir arquivo (Storage)', 'admin.espaco': 'Abrir Espaço', 'arquivos.limpar': 'Limpar arquivos sem uso', 'demo.estado': 'Verificar Demonstração', 'demo.recarregar': 'Recarregar demonstração', 'numeracao.listar': 'Abrir Numeração', 'documento.enviar': 'Enviar documento', 'sistema.dados': 'Abrir Backup', 'backup.agora': 'Fazer backup agora', 'transferencia.iniciar': 'Transferir arquivos para o Drive',
     'ponte.documento.enviar': 'Enviar documento (ponte do Drive)', 'ponte.arquivo.baixar': 'Abrir arquivo do Drive (ponte)', 'ponte.sistema.dados': 'Abrir Backup (ponte do Drive)', 'ponte.backup.agora': 'Fazer backup agora (ponte do Drive)', 'ponte.transferencia.iniciar': 'Transferir arquivos para o Drive (ponte)', 'reuniao.salvar': 'Salvar reunião', 'logout': 'Sair' };
   const nomeAcao = k => { const m = /^(.*?)( \((?:falhou|\dª tentativa)\))?$/.exec(k); return (NOMES_ACAO[m[1]] || m[1]) + (m[2] || ''); };
   const seg = ms => ms >= 1000 ? (ms / 1000).toFixed(1).replace('.', ',') + ' s' : ms + ' ms';
@@ -467,16 +498,17 @@
     const n = dados.solicitacoes.length;
     P3.state.solicitacoesPendentes = n;
     P3.atualizarBadges();
-    const abas = [['usuarios', 'Usuários', 'usuarios'], ['solicitacoes', 'Solicitações', 'caixa'], ['colunas', 'Colunas', 'colunas'], ['auditoria', 'Auditoria', 'historico'], ['sistema', 'Backup', 'banco'], ['desempenho', 'Desempenho', 'velocidade']].concat(P3_API.supabase ? [['espaco', 'Espaço', 'banco']] : []);
+    const abas = [['usuarios', 'Usuários', 'usuarios'], ['solicitacoes', 'Solicitações', 'caixa'], ['colunas', 'Colunas', 'colunas'], ['auditoria', 'Auditoria', 'historico'], ['sistema', 'Backup', 'banco'], ['desempenho', 'Desempenho', 'velocidade']].concat(P3_API.supabase ? [['espaco', 'Espaço', 'banco']] : []).concat(demo && demo.permitido ? [['demo', 'Demonstração', 'atualizar']] : []);
     el.innerHTML = `
       <div class="abas">${abas.map(([id, rot, ico]) => `<button class="aba${aba === id ? ' ativa' : ''}" data-aba="${id}">${ICON(ico, 16)} ${rot}${id === 'solicitacoes' && n ? ` <b class="badge">${n}</b>` : ''}</button>`).join('')}</div>
-      <div class="admin-corpo">${aba === 'usuarios' ? abaUsuarios() : aba === 'solicitacoes' ? abaSolicitacoes() : aba === 'colunas' ? abaColunas() : aba === 'sistema' ? abaSistema() : aba === 'desempenho' ? abaDesempenho() : aba === 'espaco' ? abaEspaco() : abaAuditoria()}</div>`;
+      <div class="admin-corpo">${aba === 'usuarios' ? abaUsuarios() : aba === 'solicitacoes' ? abaSolicitacoes() : aba === 'colunas' ? abaColunas() : aba === 'sistema' ? abaSistema() : aba === 'desempenho' ? abaDesempenho() : aba === 'espaco' ? abaEspaco() : aba === 'demo' ? abaDemonstracao() : abaAuditoria()}</div>`;
 
     $$('[data-aba]', el).forEach(b => b.onclick = () => { aba = b.dataset.aba; desenhar(el); });
     if (aba === 'colunas') ligarColunas(el);
     if (aba === 'sistema') ligarSistema(el);
     if (aba === 'desempenho') ligarDesempenho(el);
     if (aba === 'espaco') ligarEspaco(el);
+    if (aba === 'demo') ligarDemonstracao(el);
 
     const novo = $('#ad-novo', el);
     if (novo) novo.onsubmit = async ev => {
@@ -528,9 +560,11 @@
     el.innerHTML = `<div class="abas"><div class="skeleton" style="height:36px;width:320px"></div></div>
       <div class="skeleton" style="height:140px;margin-bottom:16px"></div><div class="skeleton" style="height:320px"></div>`;
     try {
-      colunas = null; editCol = null; sistema = null; desempenho = null; espaco = null;
+      colunas = null; editCol = null; sistema = null; desempenho = null; espaco = null; demo = null;
       if (P3.abaAdmin) { aba = P3.abaAdmin; P3.abaAdmin = null; }   // vindo de um aviso da tela Hoje
       dados = await P3_API.call('admin.dados');
+      // A aba Demonstração só existe no ambiente de teste e só para Administrador cadastrado (o banco decide).
+      if (P3_API.supabase && window.P3_CONFIG.AMBIENTE === 'teste') demo = await P3_API.call('demo.estado').catch(() => null);
       if (location.hash.indexOf('#/admin') === 0 || !location.hash) desenhar(el);
     } catch (e) {
       P3.falha(e);
