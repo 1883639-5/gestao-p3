@@ -189,7 +189,7 @@
     { id: 'numeracao', rotulo: 'Numeração', icone: 'numeracao', perfis: GEST, grupo: 'Operacional' },
     { id: 'escalas', rotulo: 'Escalas', icone: 'escalas', perfis: TODOS, grupo: 'Publicações' },
     { id: 'documentos', rotulo: 'Documentos', icone: 'documentos', perfis: TODOS, grupo: 'Publicações' },
-    { id: 'relatorios', rotulo: 'Relatórios', icone: 'relatorios', perfis: GEST, grupo: 'Gestão' },
+    { id: 'relatorios', rotulo: 'Relatórios', icone: 'relatorios', perfis: ['Administrador'], grupo: 'Gestão' },
     { id: 'etiquetas', rotulo: 'Equipes/Unidades', icone: 'etiquetas', perfis: GEST, grupo: 'Gestão' },
     { id: 'admin', rotulo: 'Administração', icone: 'admin', perfis: ['Administrador'], grupo: 'Gestão' },
     { id: 'atualizacoes', rotulo: 'Atualizações', icone: 'atualizacoes', perfis: TODOS, grupo: 'Sistema' }
@@ -242,7 +242,7 @@
 
   /* Perfis e quem usa cada um (aparece na entrada e na Administração). */
   P3.PERFIS = [
-    { id: 'Administrador', quem: 'Gestores do Sistema', faz: 'Tudo, inclusive usuários, colunas e auditoria', ico: 'admin' },
+    { id: 'Administrador', quem: 'Gestores do Sistema', faz: 'Tudo, inclusive usuários, colunas, auditoria e relatórios', ico: 'admin' },
     { id: 'Operador', quem: 'Auxiliares Administrativos e Supervisores', faz: 'Cadastra e gerencia demandas, escalas e documentos', ico: 'kanban' },
     { id: 'Consultor', quem: 'Adjuntos e Coordenadores de Policiamento da Unidade (CPU)', faz: 'Consulta eventos do dia, próximos 7 dias, escalas e documentos', ico: 'concluidas' }
   ];

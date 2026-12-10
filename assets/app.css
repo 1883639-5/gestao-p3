@@ -1358,3 +1358,28 @@ button.doc-cat:hover { color: var(--destaque-texto); }
   .num-linha .num-col { text-align: left; }
   .num-linha .num-menu { justify-self: end; }
 }
+
+/* v6.7: relatório do Mapa Força */
+.mf-acoes { flex-wrap: wrap; justify-content: flex-end; }
+.mr-modal .tabela th { white-space: normal; vertical-align: bottom; }
+.mr-filtros { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
+.mr-linha { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.mr-linha .campo { margin: 0; flex: 1 1 140px; min-width: 0; }
+.mr-linha .btn { height: 36px; }
+.mr-kpis { margin: 4px 0 6px; }
+.mr-kpis .kpi-valor { font-variant-numeric: tabular-nums; }
+.mr-modal .modal-corpo { overscroll-behavior: contain; }
+.mr-modal .tabela-rolagem { padding: 0; border: 1px solid var(--borda); border-radius: var(--raio); }
+.mr-modal .mf-sub .texto-3 { font-weight: 400; margin-left: 4px; }
+.mr-turnos td { white-space: nowrap; }
+.mr-maior b { color: var(--destaque-texto); font-weight: 600; white-space: nowrap; }
+.mr-total td { font-weight: 600; background: var(--superficie-2); }
+.mr-avisos { margin-top: 14px; }
+.mr-avisos ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.mr-nota { font-size: 12.5px; margin: 12px 0 0; line-height: 1.45; }
+@media (max-width: 768px) {
+  .mf-acoes .btn { flex: 1 1 auto; }
+  .mr-linha .campo input, .mr-linha .campo select { font-size: 16px; }
+  .mr-linha .btn { flex: 1 1 100%; justify-content: center; }
+  .mr-kpis .kpi-valor { font-size: 20px; }
+}

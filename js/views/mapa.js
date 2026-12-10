@@ -86,6 +86,7 @@
           <h2 class="agenda-titulo">${cap(titulo())}</h2>
         </div>
         <div class="mf-acoes">
+          ${P3.ehAdmin() ? `<button class="btn btn-pequeno" data-relatorio>${ICON('relatorios', 16)} Relatório</button>` : ''}
           <button class="btn btn-pequeno" data-grupos>${ICON('colunas', 16)} Grupos</button>
           <button class="btn btn-primario btn-pequeno" data-lancar>${ICON('plus', 16)} Lançar equipes</button>
         </div>
@@ -107,6 +108,8 @@
     });
     $('[data-lancar]', el).onclick = () => lancar(el);
     $('[data-grupos]', el).onclick = () => grupos(el);
+    const rel = $('[data-relatorio]', el);
+    if (rel) rel.onclick = () => P3.mapaRelatorio();
     $$('.mf-cel', el).forEach(b => b.onclick = () => detalhe(el, b.dataset.g, b.dataset.k, Number(b.dataset.t)));
   }
 

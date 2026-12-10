@@ -216,6 +216,7 @@
     P3.toast('CSV gerado (' + r.lista.length + ' demandas).');
   }
 
+  P3.carregarScript = carregarScript; // também usado pelo relatório do Mapa Força
   function carregarScript(src) {
     return new Promise((ok, falha) => {
       if (document.querySelector(`script[src="${src}"]`)) return ok();
