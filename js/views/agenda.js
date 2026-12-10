@@ -67,6 +67,20 @@
     if (ehReuniao(d)) return ICON('reuniao', 12);
     return '';
   }
+  /** Símbolo e nome da situação, para o calendário não depender só da cor (o símbolo aparece no celular). */
+  function situacao(d) {
+    if (d.Estande_Tiro) return ['◎', 'Estande de tiro'];
+    if (ehReuniao(d)) return ['◆', 'Reunião'];
+    const c = P3.coluna(d.ID_Coluna);
+    if (!c) return ['○', 'Sem situação'];
+    if (c.conclusao) return ['✓', c.nome];
+    const primeira = P3.state.colunas.find(x => !x.conclusao);
+    return [primeira && primeira.id === c.id ? '○' : '◐', c.nome];
+  }
+  function marca(d) {
+    const [simbolo, nome] = situacao(d);
+    return `<span class="cal-marca" role="img" aria-label="${esc(nome)}">${simbolo}</span>`;
+  }
   function horaNoDia(d, dia) {
     if (ini(d) === dia) return P3.fmtHora(d.Data_Inicio);
     return 'cont.';
@@ -90,7 +104,7 @@
         <button class="cal-num" data-dia="${k}" title="Ver o dia">${dia.getDate()}</button>
         <div class="cal-evs">
           ${doDia.slice(0, lim).map(e => `<button class="cal-ev" data-abrir="${esc(e.ID)}"${e._reuniao ? ' data-reu="1"' : ''} style="--c:${esc(cor(e))}" title="${esc((e._reuniao ? '[Reunião] ' : '') + (P3.secaoOS(e) === 'P3' ? '' : '[' + P3.secaoOS(e) + '] ') + e.Assunto)}">
-            <i></i><span class="cal-ev-hora">${horaNoDia(e, k)}</span><span class="cal-ev-tit">${esc(e.Assunto)}</span></button>`).join('')}
+            <i></i>${marca(e)}<span class="cal-ev-hora">${horaNoDia(e, k)}</span><span class="cal-ev-tit">${esc(e.Assunto)}</span></button>`).join('')}
           ${doDia.length > lim ? `<button class="cal-mais" data-dia="${k}">+${doDia.length - lim}</button>` : ''}
         </div></div>`;
     }
@@ -108,7 +122,7 @@
         <button class="sem-cab" data-dia="${k}"><span>${SEM[i]}</span><b>${dia.getDate()}</b></button>
         <div class="sem-evs">${doDia.length ? doDia.map(e => `
           <button class="sem-ev" data-abrir="${esc(e.ID)}"${e._reuniao ? ' data-reu="1"' : ''} style="--c:${esc(cor(e))}">
-            <span class="sem-ev-hora">${icone(e)}${ini(e) === k ? P3.fmtHora(e.Data_Inicio) + (fim(e) === k ? '–' + P3.fmtHora(e.Data_Fim) : '') : 'continua'}</span>
+            <span class="sem-ev-hora">${marca(e)}${icone(e)}${ini(e) === k ? P3.fmtHora(e.Data_Inicio) + (fim(e) === k ? '–' + P3.fmtHora(e.Data_Fim) : '') : 'continua'}</span>
             <strong>${esc(e.Assunto)}</strong>${P3.seloSecao(e)}
             ${e.Local ? `<span class="texto-3">${esc(e.Local)}</span>` : ''}
           </button>`).join('') : '<div class="sem-vazio">—</div>'}</div>
@@ -123,7 +137,7 @@
     return `<button class="linha-evento" data-abrir="${esc(e.ID)}"${e._reuniao ? ' data-reu="1"' : ''}>
       <span class="linha-hora">${varios && ini(e) !== dia ? '<small>continua</small>' : P3.fmtHora(e.Data_Inicio)}<small>${varios ? 'até ' + P3.fmtDataCurta(e.Data_Fim) : P3.fmtHora(e.Data_Fim)}</small></span>
       <span class="linha-barra" style="background:${esc(cor(e))}"></span>
-      <span class="linha-corpo"><strong>${esc(e.Assunto)}</strong>
+      <span class="linha-corpo"><strong>${marca(e)}${esc(e.Assunto)}</strong>
         <span class="texto-3">${P3.seloSecao(e)}${e._reuniao ? 'Reunião prévia · ' + esc(e.Numero_Sequencial) : esc(e.Tipo_Evento)}${e.Local ? ' · ' + esc(e.Local) : ''}</span></span>
       ${e.Estande_Tiro ? `<span class="selo selo-ambar" title="Estande de tiro">${ICON('alvo', 14)}</span>` : ''}
       ${ehReuniao(e) ? `<span class="selo selo-indigo" title="${e._reuniao ? 'Reunião prévia da demanda' : 'Reunião'}">${ICON('reuniao', 14)}</span>` : ''}
@@ -206,9 +220,9 @@
           <option value="">P3 e 2ª CIA</option>${P3.secoesOS().map(s => `<option value="${esc(s)}"${A.secao === s ? ' selected' : ''}>Só ${esc(s)}</option>`).join('')}</select>
       </div>
       <div class="agenda-legenda texto-3">
-        ${P3.state.colunas.filter(c => !gestor ? c.conclusao : true).map(c => `<span><i style="background:${esc(c.cor)}"></i>${esc(c.nome)}</span>`).join('')}
-        <span><i style="background:${COR_ESTANDE}"></i>Estande de tiro</span>
-        ${gestor ? `<span><i style="background:${COR_REUNIAO}"></i>Reunião</span>` : ''}
+        ${P3.state.colunas.filter(c => !gestor ? c.conclusao : true).map(c => `<span><i style="background:${esc(c.cor)}"></i>${marca({ ID_Coluna: c.id })}${esc(c.nome)}</span>`).join('')}
+        <span><i style="background:${COR_ESTANDE}"></i>${marca({ Estande_Tiro: true })}Estande de tiro</span>
+        ${gestor ? `<span><i style="background:${COR_REUNIAO}"></i>${marca({ Tipo_Evento: 'Reunião' })}Reunião</span>` : ''}
       </div>
       <div class="agenda-corpo">${A.modo === 'mes' ? vistaMes() : A.modo === 'semana' ? vistaSemana() : A.modo === 'dia' ? vistaDia() : vistaLista()}</div>`;
 

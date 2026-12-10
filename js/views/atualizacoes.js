@@ -5,6 +5,12 @@
   const COR_STATUS = { 'Aberto': 'selo-ambar', 'Em Análise': 'selo-indigo', 'Resolvido': 'selo-verde' };
 
   const VERSOES = [
+    { v: '6.6.1', data: 'Dezembro/2026', itens: [
+      'Somente correções de design, sem mudança no funcionamento',
+      'Celular: textos das demandas não passam mais da margem da tela',
+      'Textos em cinza e em laranja mais fáceis de ler, no tema claro e no escuro',
+      'Agenda no celular: letras legíveis e um símbolo para cada situação, além da cor',
+      'Celular: filtros sem texto cortado, Numeração alinhada e campos que não ampliam a tela no iPhone'] },
     { v: '6.6.0', data: 'Dezembro/2026', itens: [
       'Sistema novo por dentro e muito mais rápido: os dados saíram da planilha para um banco de dados',
       'Mapa Força: equipes lançadas, empenhadas e livres por dia e turno',
