@@ -5,6 +5,9 @@
   const COR_STATUS = { 'Aberto': 'selo-ambar', 'Em Análise': 'selo-indigo', 'Resolvido': 'selo-verde' };
 
   const VERSOES = [
+    { v: '6.7.0', data: 'Dezembro/2026', itens: [
+      'Mapa Força: relatório de equipes disponíveis e empregadas em ordens de serviço, por grupo, turno e mês, com PDF',
+      'Relatórios passam a ser exclusivos do Administrador'] },
     { v: '6.6.1', data: 'Dezembro/2026', itens: [
       'Somente correções de design, sem mudança no funcionamento',
       'Celular: textos das demandas não passam mais da margem da tela',
