@@ -221,10 +221,14 @@
       doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...ESCURO); doc.text(titulo, 14, y); doc.setFont('helvetica', 'normal');
       doc.autoTable(Object.assign({}, estilo, { startY: y + 3, head: [t.head], body: t.body,
         didParseCell: c => {
-          if (c.section !== 'body') return;
           if (c.column.index > 0) c.cell.styles.halign = 'center';
+          if (c.section !== 'body') return;
           if (t.total && c.row.index === t.body.length - 1) c.cell.styles.fontStyle = 'bold';
-          if (String(c.cell.raw).endsWith('▲ maior')) { c.cell.styles.fillColor = [254, 243, 199]; c.cell.styles.fontStyle = 'bold'; }
+          const s = String(c.cell.raw);
+          if (s.endsWith(' ▲ maior')) { // a fonte do PDF não tem o ▲: o destaque fica no fundo e no "(maior)"
+            c.cell.text = [s.replace(' ▲ maior', ' (maior)')];
+            c.cell.styles.fillColor = [254, 243, 199]; c.cell.styles.fontStyle = 'bold';
+          }
         } }));
       y = doc.lastAutoTable.finalY + 9;
     };
