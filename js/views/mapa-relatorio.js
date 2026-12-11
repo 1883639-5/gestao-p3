@@ -29,23 +29,24 @@
   function tabelas(d) {
     const todos = !R.grupo, gs = d.grupos;
     const linhaGrupo = (nome, x) => [nome, num(x.ordinaria), num(x.extrajornada), num(x.disponiveis), num(x.empregadas),
-      num(x.disponiveis - x.empregadas), pct(x.empregadas, x.disponiveis)];
+      num(x.disponiveis - x.empregadas)];
+    /* Por turno: como as equipes lançadas do grupo se dividem entre os turnos (a linha soma 100%). [v6.7.1] */
     const linhaTurno = (nome, x) => {
-      const taxas = x.porTurno.map(t => t.disponiveis ? t.empregadas / t.disponiveis : 0);
-      const maior = Math.max(...taxas);
-      return [nome].concat(x.porTurno.map((t, i) =>
-        `${pct(t.empregadas, t.disponiveis)} (${num(t.empregadas)}/${num(t.disponiveis)})${maior > 0 && taxas[i] === maior ? ' ▲ maior' : ''}`));
+      const tot = x.porTurno.reduce((s, t) => s + t.disponiveis, 0);
+      const maior = Math.max(...x.porTurno.map(t => t.disponiveis));
+      return [nome].concat(x.porTurno.map(t =>
+        `${pct(t.disponiveis, tot)} (${num(t.disponiveis)})${maior > 0 && t.disponiveis === maior ? ' ▲ maior' : ''}`), [num(tot)]);
     };
     const escopo = todos ? d.total : gs[0] || d.total;
     return {
-      grupo: { head: ['Grupo', 'Ordinária', 'Extrajornada', 'Disponíveis', 'Empregadas em OS', 'Livres', '% empregada'],
+      grupo: { head: ['Grupo', 'Ordinária', 'Extrajornada', 'Disponíveis', 'Empregadas em OS', 'Livres'],
         body: gs.map(g => linhaGrupo(nomeGrupo(g), g)).concat(todos && gs.length > 1 ? [linhaGrupo('Total', d.total)] : []),
         total: todos && gs.length > 1 },
-      turno: { head: ['Grupo'].concat(TURNOS),
+      turno: { head: ['Grupo'].concat(TURNOS, ['Total']),
         body: gs.map(g => linhaTurno(nomeGrupo(g), g)).concat(todos && gs.length > 1 ? [linhaTurno('Total', d.total)] : []),
         total: todos && gs.length > 1 },
-      mes: { head: ['Mês', 'Disponíveis', 'Empregadas em OS', '% empregada'],
-        body: escopo.porMes.map(m => [rotMes(m.mes), num(m.disponiveis), num(m.empregadas), pct(m.empregadas, m.disponiveis)]) }
+      mes: { head: ['Mês', 'Disponíveis', 'Empregadas em OS'],
+        body: escopo.porMes.map(m => [rotMes(m.mes), num(m.disponiveis), num(m.empregadas)]) }
     };
   }
 
@@ -71,7 +72,7 @@
       <thead><tr>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
       <tbody>${t.body.map((l, i) => `<tr${t.total && i === t.body.length - 1 ? ' class="mr-total"' : ''}>${l.map((c, j) => {
         const s = String(c);
-        return `<td>${j > 0 && s.endsWith(' ▲ maior') ? `<span class="mr-maior">${esc(s.replace(' ▲ maior', ''))} <b>▲ maior</b></span>` : esc(s)}</td>`;
+        return `<td>${j > 0 && s.endsWith(' ▲ maior') ? `<span class="mr-maior">${esc(s.replace(' ▲ maior', ''))} <b title="Turno com mais equipes" aria-label="turno com mais equipes">▲</b></span>` : esc(s)}</td>`;
       }).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
 
@@ -92,7 +93,7 @@
         ${kpi('% empregada', pct(escopo.empregadas, escopo.disponiveis), 'das disponíveis', true)}
       </section>
       <h3 class="mf-sub">Por grupo</h3>${htmlTabela(tb.grupo)}
-      <h3 class="mf-sub">Por turno <span class="texto-3">% empregada (empregadas/disponíveis)</span></h3>${htmlTabela(tb.turno, 'mr-turnos')}
+      <h3 class="mf-sub">Por turno <span class="texto-3">divisão das equipes lançadas entre os turnos · ▲ turno com mais equipes</span></h3>${htmlTabela(tb.turno, 'mr-turnos')}
       <h3 class="mf-sub">Por mês${R.grupo ? '' : ' <span class="texto-3">todos os grupos</span>'}</h3>${htmlTabela(tb.mes)}
       ${av.length ? `<div class="aviso aviso-alerta mr-avisos">${ICON('alerta', 16)}<ul>${av.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
       <p class="texto-3 mr-nota">${esc(NOTA)}</p>`;
@@ -233,7 +234,7 @@
       y = doc.lastAutoTable.finalY + 9;
     };
     secao('Por grupo', tb.grupo);
-    secao('Por turno — % empregada (empregadas/disponíveis)', tb.turno);
+    secao('Por turno — divisão das equipes lançadas entre os turnos', tb.turno);
     secao('Por mês' + (R.grupo ? '' : ' (todos os grupos)'), tb.mes);
 
     const linhas = avisos(d).map(a => '• ' + a).concat(['', NOTA]);
@@ -264,7 +265,7 @@
       ul,p.n{color:#52525b;font-size:9.5px}footer{color:#71717a;font-size:9px;margin-top:12px}</style></head><body>
       <h1>Relatório do Mapa Força · 14º BPM</h1><p class="f">${esc(textoFiltros())}</p><p class="f">${esc(emitido())}</p>
       <div class="k"><div><small>Disponíveis</small><b>${num(escopo.disponiveis)}</b></div><div><small>Empregadas em OS</small><b>${num(escopo.empregadas)}</b></div><div><small>% empregada</small><b>${pct(escopo.empregadas, escopo.disponiveis)}</b></div></div>
-      <h2>Por grupo</h2>${tab(tb.grupo)}<h2>Por turno — % empregada (empregadas/disponíveis)</h2>${tab(tb.turno)}<h2>Por mês</h2>${tab(tb.mes)}
+      <h2>Por grupo</h2>${tab(tb.grupo)}<h2>Por turno — divisão das equipes lançadas entre os turnos</h2>${tab(tb.turno)}<h2>Por mês</h2>${tab(tb.mes)}
       <ul>${avisos(d).map(a => `<li>${esc(a)}</li>`).join('')}</ul><p class="n">${esc(NOTA)}</p>
       <footer>${esc(P3.ASSINATURA)}</footer><script>setTimeout(function(){print()},300)<\/script></body></html>`);
     w.document.close();

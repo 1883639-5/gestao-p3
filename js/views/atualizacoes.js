@@ -5,6 +5,8 @@
   const COR_STATUS = { 'Aberto': 'selo-ambar', 'Em Análise': 'selo-indigo', 'Resolvido': 'selo-verde' };
 
   const VERSOES = [
+    { v: '6.7.1', data: 'Dezembro/2026', itens: [
+      'Relatório do Mapa Força: a tabela por turno mostra como as equipes lançadas se dividem entre madrugada, manhã, tarde e noite; a % de empregadas em ordens de serviço fica só no quadro de cima'] },
     { v: '6.7.0', data: 'Dezembro/2026', itens: [
       'Mapa Força: relatório de equipes disponíveis e empregadas em ordens de serviço, por grupo, turno e mês, com PDF',
       'Relatórios passam a ser exclusivos do Administrador'] },
